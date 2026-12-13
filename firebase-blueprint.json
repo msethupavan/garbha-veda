@@ -1,0 +1,681 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and calm preferences for an authenticated parent (mother or father).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Parent display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["MOTHER", "FATHER"],
+          "description": "Role in the shared pregnancy journey."
+        },
+        "journeyId": {
+          "type": "string",
+          "description": "Optional active shared journey document ID."
+        },
+        "calmSoundEnabled": {
+          "type": "boolean",
+          "description": "Whether calming nature soundscapes and chimes are enabled."
+        },
+        "warmHapticsEnabled": {
+          "type": "boolean",
+          "description": "Whether warm haptic pulses are enabled."
+        },
+        "dailyScreenFreeGoalMins": {
+          "type": "integer",
+          "description": "Daily screen-free rest goal in minutes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "role",
+        "calmSoundEnabled",
+        "warmHapticsEnabled",
+        "dailyScreenFreeGoalMins",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PregnancyJourney": {
+      "title": "PregnancyJourney",
+      "description": "Shared pregnancy journey synced between husband and wife.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "description": "UID of the partner who created the journey."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of 1 to 2 partner UIDs authorized to view and update this journey."
+        },
+        "motherName": {
+          "type": "string",
+          "description": "Mother's name."
+        },
+        "fatherName": {
+          "type": "string",
+          "description": "Father's name."
+        },
+        "babyNickname": {
+          "type": "string",
+          "description": "Affectionate nickname for the baby."
+        },
+        "dueDateEpochDay": {
+          "type": "integer",
+          "description": "Estimated due date represented as UTC epoch day."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Short uppercase invite code for connecting the partner."
+        },
+        "latestBlessing": {
+          "type": "string",
+          "description": "Latest warm blessing or loving note sent between partners."
+        },
+        "latestBlessingFrom": {
+          "type": "string",
+          "description": "Name of partner who sent the latest blessing."
+        },
+        "triviaScore": {
+          "type": "integer",
+          "description": "Cumulative Garbha Veda week-by-week trivia score."
+        },
+        "completedStoriesCount": {
+          "type": "integer",
+          "description": "Count of Sanatana Dharma stories completed together."
+        },
+        "screenFreeMinutesTotal": {
+          "type": "integer",
+          "description": "Total mindful screen-free sanctuary minutes logged."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "creatorUid",
+        "memberUids",
+        "motherName",
+        "fatherName",
+        "babyNickname",
+        "dueDateEpochDay",
+        "inviteCode",
+        "latestBlessing",
+        "latestBlessingFrom",
+        "triviaScore",
+        "completedStoriesCount",
+        "screenFreeMinutesTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerInvite": {
+      "title": "PartnerInvite",
+      "description": "Invite lookup document mapping an invite code to a shared journey.",
+      "type": "object",
+      "properties": {
+        "journeyId": {
+          "type": "string",
+          "description": "Target journey document ID."
+        },
+        "creatorUid": {
+          "type": "string",
+          "description": "UID of the journey creator."
+        },
+        "creatorName": {
+          "type": "string",
+          "description": "Display name of the creator."
+        },
+        "creatorRole": {
+          "type": "string",
+          "enum": ["MOTHER", "FATHER"],
+          "description": "Role of the creator."
+        },
+        "claimed": {
+          "type": "boolean",
+          "description": "Whether the partner has already claimed this invite."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "journeyId",
+        "creatorUid",
+        "creatorName",
+        "creatorRole",
+        "claimed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyHealthLog": {
+      "title": "DailyHealthLog",
+      "description": "Daily maternal health, hydration, kick count, mood, and screen-free rest log.",
+      "type": "object",
+      "properties": {
+        "journeyId": {
+          "type": "string",
+          "description": "Parent journey ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UIDs from the parent journey (1 to 2 entries)."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "ISO date key YYYY-MM-DD."
+        },
+        "waterGlasses": {
+          "type": "integer",
+          "description": "Number of glasses of water consumed."
+        },
+        "kickCount": {
+          "type": "integer",
+          "description": "Number of baby kicks felt today."
+        },
+        "sleepHours": {
+          "type": "number",
+          "description": "Hours of rest and sleep logged."
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["SERENE", "JOYFUL", "GRATEFUL", "TIRED", "RESTLESS"],
+          "description": "Mother's emotional state."
+        },
+        "vitaminsTaken": {
+          "type": "boolean",
+          "description": "Whether prenatal vitamins were taken today."
+        },
+        "screenFreeMinutes": {
+          "type": "integer",
+          "description": "Screen-free sanctuary rest minutes today."
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "Optional weight measurement in kilograms."
+        },
+        "bloodPressure": {
+          "type": "string",
+          "description": "Optional blood pressure reading such as 118/76."
+        },
+        "takenTabletNames": {
+          "type": "array",
+          "description": "Names of prenatal tablets taken on this date for permanent daily history."
+        },
+        "completedRoutineTitles": {
+          "type": "array",
+          "description": "Titles of daily care routines completed on this date for permanent daily history."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID of the partner who last updated the log."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "journeyId",
+        "memberUids",
+        "dateKey",
+        "waterGlasses",
+        "kickCount",
+        "sleepHours",
+        "mood",
+        "vitaminsTaken",
+        "screenFreeMinutes",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CareReminder": {
+      "title": "CareReminder",
+      "description": "Daily pregnancy care routine reminder with calming sound cue.",
+      "type": "object",
+      "properties": {
+        "journeyId": {
+          "type": "string",
+          "description": "Parent journey ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UIDs from the parent journey."
+        },
+        "title": {
+          "type": "string",
+          "description": "Daily care routine description."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Formatted reminder time label such as 08:00 AM."
+        },
+        "hourOfDay": {
+          "type": "integer",
+          "description": "Reminder hour (0-23)."
+        },
+        "minuteOfHour": {
+          "type": "integer",
+          "description": "Reminder minute (0-59)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["NUTRITION", "VITAMIN", "MINDFUL", "MOVEMENT", "REST"],
+          "description": "Routine category."
+        },
+        "lastCompletedDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD when last checked off, or empty string."
+        },
+        "soundCue": {
+          "type": "string",
+          "enum": ["CHIMES", "RAIN", "RIVER", "BREEZE"],
+          "description": "Calming natural sound cue."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the calm chime reminder is active."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID of partner who created the reminder."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "journeyId",
+        "memberUids",
+        "title",
+        "timeLabel",
+        "hourOfDay",
+        "minuteOfHour",
+        "category",
+        "lastCompletedDate",
+        "soundCue",
+        "enabled",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DoctorAppointment": {
+      "title": "DoctorAppointment",
+      "description": "Shared prenatal doctor visit or ultrasound appointment.",
+      "type": "object",
+      "properties": {
+        "journeyId": {
+          "type": "string",
+          "description": "Parent journey ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UIDs from the parent journey."
+        },
+        "title": {
+          "type": "string",
+          "description": "Appointment title such as Anomaly Scan or OB Checkup."
+        },
+        "doctorName": {
+          "type": "string",
+          "description": "Doctor or midwife name."
+        },
+        "clinicLocation": {
+          "type": "string",
+          "description": "Clinic or hospital name."
+        },
+        "dateText": {
+          "type": "string",
+          "description": "Readable date string."
+        },
+        "timeText": {
+          "type": "string",
+          "description": "Readable time string."
+        },
+        "epochMillis": {
+          "type": "integer",
+          "description": "Scheduled epoch timestamp in milliseconds for sorting and alerts."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Questions for the doctor or post-visit notes."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the appointment has been completed."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID of partner who added the appointment."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "journeyId",
+        "memberUids",
+        "title",
+        "doctorName",
+        "clinicLocation",
+        "dateText",
+        "timeText",
+        "epochMillis",
+        "notes",
+        "completed",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MilestoneNote": {
+      "title": "MilestoneNote",
+      "description": "Shared pregnancy milestone note or letter to baby written by mother or father.",
+      "type": "object",
+      "properties": {
+        "journeyId": {
+          "type": "string",
+          "description": "Parent journey ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UIDs from the parent journey."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short milestone headline."
+        },
+        "content": {
+          "type": "string",
+          "description": "Detailed memory, milestone reflection, or letter to baby."
+        },
+        "pregnancyWeek": {
+          "type": "integer",
+          "description": "Pregnancy week number (1-42) when this milestone occurred."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["FIRST_KICK", "SCAN", "LETTER", "GRATITUDE", "PARTNER", "DHARMA"],
+          "description": "Milestone theme."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID of the partner who wrote the milestone."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Name of the partner who wrote the milestone."
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["MOTHER", "FATHER"],
+          "description": "Role of the partner who wrote the milestone."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "journeyId",
+        "memberUids",
+        "title",
+        "content",
+        "pregnancyWeek",
+        "category",
+        "authorUid",
+        "authorName",
+        "authorRole",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrenatalTablet": {
+      "title": "PrenatalTablet",
+      "description": "Prescribed prenatal tablet or supplement with daily timing, dosage, meal guidance, and gentle reminder state.",
+      "type": "object",
+      "properties": {
+        "journeyId": {
+          "type": "string",
+          "description": "Parent journey ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UIDs from the parent journey (1 to 2 entries)."
+        },
+        "name": {
+          "type": "string",
+          "description": "Tablet or supplement name such as Folic Acid 5mg or Iron."
+        },
+        "dosage": {
+          "type": "string",
+          "description": "Dosage instruction such as 1 tablet or 500 mg."
+        },
+        "mealTiming": {
+          "type": "string",
+          "enum": ["EMPTY_STOMACH", "BEFORE_MEAL", "AFTER_MEAL", "WITH_MILK", "BEDTIME"],
+          "description": "When to take relative to meals or sleep."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Formatted reminder time label such as 08:30 AM."
+        },
+        "hourOfDay": {
+          "type": "integer",
+          "description": "Reminder hour (0-23)."
+        },
+        "minuteOfHour": {
+          "type": "integer",
+          "description": "Reminder minute (0-59)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional doctor guidance or pairing tips."
+        },
+        "soundCue": {
+          "type": "string",
+          "enum": ["CHIMES", "RAIN", "RIVER", "BREEZE"],
+          "description": "Calming natural sound cue."
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether daily gentle reminders are enabled for this tablet."
+        },
+        "lastTakenDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD when last marked taken, or empty string."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID of partner who added the tablet."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "journeyId",
+        "memberUids",
+        "name",
+        "dosage",
+        "mealTiming",
+        "timeLabel",
+        "hourOfDay",
+        "minuteOfHour",
+        "notes",
+        "soundCue",
+        "reminderEnabled",
+        "lastTakenDate",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerCareTask": {
+      "title": "PartnerCareTask",
+      "description": "Shared husband care and baby-arrival preparation checklist item synced between spouses.",
+      "type": "object",
+      "properties": {
+        "journeyId": {
+          "type": "string",
+          "description": "Parent journey ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UIDs from the parent journey (1 to 2 entries)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Checklist task title."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["DAILY_CARE", "DOCTOR_PREP", "HOSPITAL_BAG", "SURPRISE"],
+          "description": "Task category."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional helpful tip or detail."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether this checklist item is completed."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID of partner who added the task."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "journeyId",
+        "memberUids",
+        "title",
+        "category",
+        "note",
+        "completed",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private parent profile and calm settings scoped strictly to the owner."
+    },
+    "/journeys/{journeyId}": {
+      "schema": { "$ref": "#/entities/PregnancyJourney" },
+      "description": "Shared pregnancy journey synced between husband and wife."
+    },
+    "/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/PartnerInvite" },
+      "description": "Partner invite code mapping to join a shared pregnancy journey."
+    },
+    "/journeys/{journeyId}/health_logs/{logId}": {
+      "schema": { "$ref": "#/entities/DailyHealthLog" },
+      "description": "Daily health tracking logs shared within the couple's journey."
+    },
+    "/journeys/{journeyId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/CareReminder" },
+      "description": "Daily care reminders shared within the couple's journey."
+    },
+    "/journeys/{journeyId}/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/DoctorAppointment" },
+      "description": "Doctor visits and ultrasound appointments shared within the couple's journey."
+    },
+    "/journeys/{journeyId}/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/MilestoneNote" },
+      "description": "Milestone notes and letters to baby shared within the couple's journey."
+    },
+    "/journeys/{journeyId}/tablets/{tabletId}": {
+      "schema": { "$ref": "#/entities/PrenatalTablet" },
+      "description": "Prenatal tablets and supplement schedules shared within the couple's journey."
+    },
+    "/journeys/{journeyId}/partner_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PartnerCareTask" },
+      "description": "Shared husband care and hospital bag checklist synced within the couple's journey."
+    }
+  }
+}

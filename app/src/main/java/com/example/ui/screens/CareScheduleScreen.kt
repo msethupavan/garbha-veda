@@ -1,0 +1,734 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.example.data.model.CalmSoundCue
+import com.example.data.model.CareReminder
+import com.example.data.model.DailyHealthLog
+import com.example.data.model.DoctorAppointment
+import com.example.data.model.PartnerCareTask
+import com.example.data.model.PartnerTaskCategory
+import com.example.data.model.PrenatalTablet
+import com.example.data.model.ReminderCategory
+import com.example.data.model.TabletMealTiming
+import com.example.data.model.UserProfile
+import com.example.data.model.formatTime12Hour
+import com.example.wellness.CalmReminderScheduler
+import com.example.wellness.CalmSoundEngine
+import com.example.wellness.WarmHapticEngine
+
+enum class CareSection { TABLETS, PARTNER_LIST, HISTORY, DAILY_ROUTINES, DOCTOR_VISITS }
+
+@Composable
+fun CareScheduleScreen(
+    profile: UserProfile,
+    selectedSection: CareSection,
+    onSelectSection: (CareSection) -> Unit,
+    healthLogs: List<DailyHealthLog>,
+    isGuestMode: Boolean,
+    tablets: List<PrenatalTablet>,
+    partnerTasks: List<PartnerCareTask>,
+    reminders: List<CareReminder>,
+    appointments: List<DoctorAppointment>,
+    haptics: WarmHapticEngine,
+    soundEngine: CalmSoundEngine,
+    onAddTablet: (String, String, TabletMealTiming, String, Int, Int, String, CalmSoundCue) -> Unit,
+    onUpdateTablet: (String, String, String, TabletMealTiming, String, Int, Int, String, CalmSoundCue) -> Unit,
+    onToggleTabletTaken: (PrenatalTablet) -> Unit,
+    onToggleTabletReminder: (PrenatalTablet, Boolean) -> Unit,
+    onDeleteTablet: (String) -> Unit,
+    onAddPartnerTask: (String, PartnerTaskCategory, String) -> Unit,
+    onTogglePartnerTask: (PartnerCareTask) -> Unit,
+    onDeletePartnerTask: (String) -> Unit,
+    onAddReminder: (String, String, Int, Int, ReminderCategory, CalmSoundCue) -> Unit,
+    onToggleReminderDone: (CareReminder) -> Unit,
+    onToggleReminderEnabled: (CareReminder, Boolean) -> Unit,
+    onDeleteReminder: (String) -> Unit,
+    onAddAppointment: (String, String, String, String, String, Long, String) -> Unit,
+    onToggleAppointmentDone: (DoctorAppointment) -> Unit,
+    onDeleteAppointment: (String) -> Unit,
+    onShowMessage: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var showAddReminderDialog by remember { mutableStateOf(false) }
+    var showAddAppointmentDialog by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            onShowMessage("Calm gentle reminders enabled — soft vibration pulses and zero harsh beeps.")
+        } else {
+            onShowMessage("In-app reminders remain active even without system notifications.")
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 640.dp)
+                .align(Alignment.CenterHorizontally)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = selectedSection == CareSection.TABLETS,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectSection(CareSection.TABLETS)
+                },
+                label = { Text("Tablets (${tablets.size})") },
+                leadingIcon = { Icon(Icons.Filled.Medication, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_tablets")
+            )
+            FilterChip(
+                selected = selectedSection == CareSection.PARTNER_LIST,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectSection(CareSection.PARTNER_LIST)
+                },
+                label = { Text("Pita's List (${partnerTasks.count { it.completed }}/${partnerTasks.size})") },
+                leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_partner_list")
+            )
+            FilterChip(
+                selected = selectedSection == CareSection.HISTORY,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectSection(CareSection.HISTORY)
+                },
+                label = { Text("History (${healthLogs.size})") },
+                leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_history")
+            )
+            FilterChip(
+                selected = selectedSection == CareSection.DAILY_ROUTINES,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectSection(CareSection.DAILY_ROUTINES)
+                },
+                label = { Text("Routines (${reminders.size})") },
+                leadingIcon = { Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_daily_routines")
+            )
+            FilterChip(
+                selected = selectedSection == CareSection.DOCTOR_VISITS,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectSection(CareSection.DOCTOR_VISITS)
+                },
+                label = { Text("Doctor Visits (${appointments.size})") },
+                leadingIcon = { Icon(Icons.Filled.LocalHospital, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_doctor_visits")
+            )
+        }
+
+        when (selectedSection) {
+            CareSection.TABLETS -> {
+                TabletsScreen(
+                    profile = profile,
+                    tablets = tablets,
+                    haptics = haptics,
+                    soundEngine = soundEngine,
+                    onAddTablet = onAddTablet,
+                    onUpdateTablet = onUpdateTablet,
+                    onToggleTabletTaken = onToggleTabletTaken,
+                    onToggleTabletReminder = onToggleTabletReminder,
+                    onDeleteTablet = onDeleteTablet,
+                    onShowMessage = onShowMessage,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            CareSection.PARTNER_LIST -> {
+                PartnerChecklistScreen(
+                    profile = profile,
+                    partnerTasks = partnerTasks,
+                    isGuestMode = isGuestMode,
+                    haptics = haptics,
+                    soundEngine = soundEngine,
+                    onAddTask = onAddPartnerTask,
+                    onToggleTask = onTogglePartnerTask,
+                    onDeleteTask = onDeletePartnerTask,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            CareSection.HISTORY -> {
+                HistoryScreen(
+                    profile = profile,
+                    healthLogs = healthLogs,
+                    tablets = tablets,
+                    haptics = haptics,
+                    isGuestMode = isGuestMode,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            else -> {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 640.dp)
+                            .align(Alignment.TopCenter),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 92.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (selectedSection == CareSection.DAILY_ROUTINES) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                            Text(
+                                text = "Soft chimes and gentle rhythmic vibration pulses replace jarring alarm tones. Both partners see daily checkoffs live.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+
+                if (reminders.isEmpty()) {
+                    item {
+                        EmptyCareCard(
+                            title = "No daily routines yet",
+                            subtitle = "Tap + to add hydration, prenatal vitamins, walk, or eyes-rest nudges."
+                        )
+                    }
+                } else {
+                    items(reminders, key = { it.id }) { reminder ->
+                        DailyReminderCard(
+                            reminder = reminder,
+                            onToggleDone = {
+                                haptics.lotusShimmer(profile.warmHapticsEnabled)
+                                soundEngine.playRagaNote(3, profile.calmSoundEnabled)
+                                onToggleReminderDone(reminder)
+                            },
+                            onToggleEnabled = { enabled ->
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    !CalmReminderScheduler.hasNotificationPermission(context)
+                                ) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                if (enabled) {
+                                    CalmReminderScheduler.scheduleDailyCalmReminder(
+                                        context = context,
+                                        requestCode = reminder.id.hashCode(),
+                                        title = "Garbha Veda • ${reminder.parsedCategory().label}",
+                                        body = reminder.title,
+                                        hourOfDay = reminder.hourOfDay.toInt(),
+                                        minuteOfHour = reminder.minuteOfHour.toInt()
+                                    )
+                                } else {
+                                    CalmReminderScheduler.cancelReminder(context, reminder.id.hashCode())
+                                }
+                                onToggleReminderEnabled(reminder, enabled)
+                            },
+                            onPreviewSound = {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                soundEngine.playRagaNote(reminder.parsedSoundCue().ordinal * 2, profile.calmSoundEnabled)
+                            },
+                            onDelete = {
+                                CalmReminderScheduler.cancelReminder(context, reminder.id.hashCode())
+                                onDeleteReminder(reminder.id)
+                            }
+                        )
+                    }
+                }
+            } else {
+                if (appointments.isEmpty()) {
+                    item {
+                        EmptyCareCard(
+                            title = "No doctor appointments scheduled",
+                            subtitle = "Tap + to add your next OB checkup or ultrasound scan so both Maa and Pita stay prepared."
+                        )
+                    }
+                } else {
+                    items(appointments, key = { it.id }) { appt ->
+                        DoctorAppointmentCard(
+                            appointment = appt,
+                            onToggleDone = {
+                                haptics.lotusShimmer(profile.warmHapticsEnabled)
+                                onToggleAppointmentDone(appt)
+                            },
+                            onDelete = { onDeleteAppointment(appt.id) }
+                        )
+                    }
+                }
+            }
+        }
+
+        FloatingActionButton(
+            onClick = {
+                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                if (selectedSection == CareSection.DAILY_ROUTINES) showAddReminderDialog = true
+                else showAddAppointmentDialog = true
+            },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(20.dp)
+                .testTag("add_care_item_fab")
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = "Add care reminder or appointment")
+        }
+            }
+            }
+        }
+    }
+
+    if (showAddReminderDialog) {
+        AddReminderDialog(
+            onSave = { title, hour, minute, category, cue ->
+                val label = formatTime12Hour(hour, minute)
+                onAddReminder(title, label, hour, minute, category, cue)
+                if (CalmReminderScheduler.hasNotificationPermission(context)) {
+                    CalmReminderScheduler.scheduleDailyCalmReminder(
+                        context = context,
+                        requestCode = title.hashCode(),
+                        title = "Garbha Veda • ${category.label}",
+                        body = title,
+                        hourOfDay = hour,
+                        minuteOfHour = minute
+                    )
+                }
+                showAddReminderDialog = false
+            },
+            onDismiss = { showAddReminderDialog = false }
+        )
+    }
+
+    if (showAddAppointmentDialog) {
+        AddAppointmentDialog(
+            onSave = { title, doctor, clinic, date, time, notes ->
+                onAddAppointment(title, doctor, clinic, date, time, System.currentTimeMillis(), notes)
+                showAddAppointmentDialog = false
+            },
+            onDismiss = { showAddAppointmentDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun DailyReminderCard(
+    reminder: CareReminder,
+    onToggleDone: () -> Unit,
+    onToggleEnabled: (Boolean) -> Unit,
+    onPreviewSound: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val done = reminder.completedToday()
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (done) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+            else MaterialTheme.colorScheme.surfaceContainerLowest
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            IconButton(
+                onClick = onToggleDone,
+                modifier = Modifier.testTag("toggle_reminder_done_${reminder.id}")
+            ) {
+                Icon(
+                    imageVector = if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                    contentDescription = if (done) "Completed today" else "Mark completed",
+                    tint = if (done) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = reminder.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${reminder.timeLabel} • ${reminder.parsedCategory().label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onPreviewSound)
+                ) {
+                    Text(
+                        text = "Cue: ${reminder.parsedSoundCue().label}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Switch(
+                    checked = reminder.enabled,
+                    onCheckedChange = onToggleEnabled,
+                    thumbContent = {
+                        Icon(
+                            imageVector = if (reminder.enabled) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                )
+                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.DeleteOutline,
+                        contentDescription = "Delete reminder",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DoctorAppointmentCard(
+    appointment: DoctorAppointment,
+    onToggleDone: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (appointment.completed) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            else MaterialTheme.colorScheme.surfaceContainerLowest
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    IconButton(onClick = onToggleDone) {
+                        Icon(
+                            imageVector = if (appointment.completed) Icons.Filled.CheckCircle else Icons.Filled.CalendarMonth,
+                            contentDescription = "Toggle visit complete",
+                            tint = if (appointment.completed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = appointment.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            textDecoration = if (appointment.completed) TextDecoration.LineThrough else TextDecoration.None
+                        )
+                        Text(
+                            text = "${appointment.dateText} at ${appointment.timeText}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete appointment")
+                }
+            }
+            if (appointment.doctorName.isNotBlank() || appointment.clinicLocation.isNotBlank()) {
+                Text(
+                    text = listOf(appointment.doctorName, appointment.clinicLocation).filter { it.isNotBlank() }.joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (appointment.notes.isNotBlank()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = appointment.notes,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyCareCard(title: String, subtitle: String) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun AddReminderDialog(
+    onSave: (String, Int, Int, ReminderCategory, CalmSoundCue) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var hour by remember { mutableIntStateOf(9) }
+    var minute by remember { mutableIntStateOf(0) }
+    var category by remember { mutableStateOf(ReminderCategory.NUTRITION) }
+    var cue by remember { mutableStateOf(CalmSoundCue.CHIMES) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New Daily Calm Routine", style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(80) },
+                    label = { Text("What should we remind gently?") },
+                    placeholder = { Text("e.g., Warm saffron milk & iron tablet") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("reminder_title_input")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Time: ${formatTime12Hour(hour, minute)}", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { hour = (hour + 23) % 24 }) { Text("-1h") }
+                        TextButton(onClick = { hour = (hour + 1) % 24 }) { Text("+1h") }
+                        TextButton(onClick = { minute = (minute + 15) % 60 }) { Text("+15m") }
+                    }
+                }
+                Text("Category", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(ReminderCategory.NUTRITION, ReminderCategory.VITAMIN, ReminderCategory.REST).forEach { cat ->
+                        FilterChip(
+                            selected = category == cat,
+                            onClick = { category = cat },
+                            label = { Text(cat.label) }
+                        )
+                    }
+                }
+                Text("Calming Sound Cue", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(CalmSoundCue.CHIMES, CalmSoundCue.RAIN, CalmSoundCue.RIVER).forEach { sound ->
+                        FilterChip(
+                            selected = cue == sound,
+                            onClick = { cue = sound },
+                            label = { Text(sound.label.substringBefore(" ")) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { if (title.isNotBlank()) onSave(title, hour, minute, category, cue) },
+                enabled = title.isNotBlank(),
+                modifier = Modifier.testTag("save_reminder_button")
+            ) {
+                Text("Save Routine")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun AddAppointmentDialog(
+    onSave: (String, String, String, String, String, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var doctor by remember { mutableStateOf("") }
+    var clinic by remember { mutableStateOf("") }
+    var dateText by remember { mutableStateOf("") }
+    var timeText by remember { mutableStateOf("10:30 AM") }
+    var notes by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Doctor Appointment", style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(100) },
+                    label = { Text("Visit Title *") },
+                    placeholder = { Text("e.g., 20-Week Anomaly Scan") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("appointment_title_input")
+                )
+                OutlinedTextField(
+                    value = doctor,
+                    onValueChange = { doctor = it.take(80) },
+                    label = { Text("Doctor / OB-GYN Name") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = clinic,
+                    onValueChange = { clinic = it.take(120) },
+                    label = { Text("Clinic / Hospital") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = dateText,
+                        onValueChange = { dateText = it.take(30) },
+                        label = { Text("Date *") },
+                        placeholder = { Text("24 Dec") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = timeText,
+                        onValueChange = { timeText = it.take(20) },
+                        label = { Text("Time") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it.take(500) },
+                    label = { Text("Questions for Doctor") },
+                    minLines = 2,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (title.isNotBlank()) {
+                        onSave(title, doctor, clinic, dateText.ifBlank { "Upcoming" }, timeText.ifBlank { "10:00 AM" }, notes)
+                    }
+                },
+                enabled = title.isNotBlank(),
+                modifier = Modifier.testTag("save_appointment_button")
+            ) {
+                Text("Save Visit")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}

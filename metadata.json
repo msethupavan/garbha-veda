@@ -1,0 +1,6 @@
+{
+  "name": "Garbha Veda",
+  "description": "Week-by-week Indian pregnancy companion for expecting couples featuring baby size & health tracking, Garbha Sanskar bonding games, Sanatana Dharma stories like Prahlada and Abhimanyu, doctor visits, milestone letters, and an Eyes-Rest mode with offline rain, river, and tanpura soundscapes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

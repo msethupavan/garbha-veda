@@ -1,0 +1,639 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 10 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidRole(role) {
+      return role is string && (role == 'MOTHER' || role == 'FATHER');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidMemberList(listVal) {
+      return listVal is list &&
+             listVal.size() >= 1 &&
+             listVal.size() <= 2 &&
+             listVal[0] is string &&
+             listVal[0].size() >= 1 &&
+             listVal[0].size() <= 128 &&
+             (listVal.size() == 1 || (listVal[1] is string && listVal[1].size() >= 1 && listVal[1].size() <= 128 && listVal[1] != listVal[0]));
+    }
+
+    function isJourneyMemberDoc(journeyId) {
+      return exists(/databases/$(database)/documents/journeys/$(journeyId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/journeys/$(journeyId)).data.memberUids;
+    }
+
+    function parentJourneyMembers(journeyId) {
+      return get(/databases/$(database)/documents/journeys/$(journeyId)).data.memberUids;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             isValidRole(data.role) &&
+             (!('journeyId' in data) || data.journeyId == null || isValidId(data.journeyId)) &&
+             data.calmSoundEnabled is bool &&
+             data.warmHapticsEnabled is bool &&
+             data.dailyScreenFreeGoalMins is int && data.dailyScreenFreeGoalMins >= 5 && data.dailyScreenFreeGoalMins <= 480 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJourney(data) {
+      return data.creatorUid is string && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128 &&
+             isValidMemberList(data.memberUids) &&
+             data.creatorUid in data.memberUids &&
+             data.motherName is string && data.motherName.size() <= 50 &&
+             data.fatherName is string && data.fatherName.size() <= 50 &&
+             data.babyNickname is string && data.babyNickname.size() >= 1 && data.babyNickname.size() <= 40 &&
+             data.dueDateEpochDay is int && data.dueDateEpochDay >= 18000 && data.dueDateEpochDay <= 32000 &&
+             isValidInviteCode(data.inviteCode) &&
+             data.latestBlessing is string && data.latestBlessing.size() <= 200 &&
+             data.latestBlessingFrom is string && data.latestBlessingFrom.size() <= 50 &&
+             data.triviaScore is int && data.triviaScore >= 0 && data.triviaScore <= 100000 &&
+             data.completedStoriesCount is int && data.completedStoriesCount >= 0 && data.completedStoriesCount <= 1000 &&
+             data.screenFreeMinutesTotal is int && data.screenFreeMinutesTotal >= 0 && data.screenFreeMinutesTotal <= 500000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInvite(data) {
+      return isValidId(data.journeyId) &&
+             data.creatorUid is string && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128 &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 50 &&
+             isValidRole(data.creatorRole) &&
+             data.claimed is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHealthLog(data, journeyId) {
+      return data.journeyId == journeyId &&
+             isValidMemberList(data.memberUids) &&
+             data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.waterGlasses is int && data.waterGlasses >= 0 && data.waterGlasses <= 25 &&
+             data.kickCount is int && data.kickCount >= 0 && data.kickCount <= 300 &&
+             data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24 &&
+             data.mood is string && data.mood in ['SERENE', 'JOYFUL', 'GRATEFUL', 'TIRED', 'RESTLESS'] &&
+             data.vitaminsTaken is bool &&
+             data.screenFreeMinutes is int && data.screenFreeMinutes >= 0 && data.screenFreeMinutes <= 1440 &&
+             (!('weightKg' in data) || data.weightKg == null || (data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 250)) &&
+             (!('bloodPressure' in data) || data.bloodPressure == null || (data.bloodPressure is string && data.bloodPressure.size() <= 20)) &&
+             (!('takenTabletNames' in data) || (data.takenTabletNames is list && data.takenTabletNames.size() <= 30)) &&
+             (!('completedRoutineTitles' in data) || (data.completedRoutineTitles is list && data.completedRoutineTitles.size() <= 30)) &&
+             data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCareReminder(data, journeyId) {
+      return data.journeyId == journeyId &&
+             isValidMemberList(data.memberUids) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20 &&
+             data.hourOfDay is int && data.hourOfDay >= 0 && data.hourOfDay <= 23 &&
+             data.minuteOfHour is int && data.minuteOfHour >= 0 && data.minuteOfHour <= 59 &&
+             data.category is string && data.category in ['NUTRITION', 'VITAMIN', 'MINDFUL', 'MOVEMENT', 'REST'] &&
+             data.lastCompletedDate is string && data.lastCompletedDate.size() <= 10 &&
+             data.soundCue is string && data.soundCue in ['CHIMES', 'RAIN', 'RIVER', 'BREEZE'] &&
+             data.enabled is bool &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppointment(data, journeyId) {
+      return data.journeyId == journeyId &&
+             isValidMemberList(data.memberUids) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.doctorName is string && data.doctorName.size() <= 80 &&
+             data.clinicLocation is string && data.clinicLocation.size() <= 120 &&
+             data.dateText is string && data.dateText.size() >= 1 && data.dateText.size() <= 30 &&
+             data.timeText is string && data.timeText.size() >= 1 && data.timeText.size() <= 20 &&
+             data.epochMillis is int && data.epochMillis >= 0 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.completed is bool &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMilestone(data, journeyId) {
+      return data.journeyId == journeyId &&
+             isValidMemberList(data.memberUids) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 1500 &&
+             data.pregnancyWeek is int && data.pregnancyWeek >= 1 && data.pregnancyWeek <= 42 &&
+             data.category is string && data.category in ['FIRST_KICK', 'SCAN', 'LETTER', 'GRATITUDE', 'PARTNER', 'DHARMA'] &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 50 &&
+             isValidRole(data.authorRole) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTablet(data, journeyId) {
+      return data.journeyId == journeyId &&
+             isValidMemberList(data.memberUids) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.dosage is string && data.dosage.size() >= 1 && data.dosage.size() <= 40 &&
+             data.mealTiming is string && data.mealTiming in ['EMPTY_STOMACH', 'BEFORE_MEAL', 'AFTER_MEAL', 'WITH_MILK', 'BEDTIME'] &&
+             data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20 &&
+             data.hourOfDay is int && data.hourOfDay >= 0 && data.hourOfDay <= 23 &&
+             data.minuteOfHour is int && data.minuteOfHour >= 0 && data.minuteOfHour <= 59 &&
+             data.notes is string && data.notes.size() <= 200 &&
+             data.soundCue is string && data.soundCue in ['CHIMES', 'RAIN', 'RIVER', 'BREEZE'] &&
+             data.reminderEnabled is bool &&
+             data.lastTakenDate is string && data.lastTakenDate.size() <= 10 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPartnerTask(data, journeyId) {
+      return data.journeyId == journeyId &&
+             isValidMemberList(data.memberUids) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category is string && data.category in ['DAILY_CARE', 'DOCTOR_PREP', 'HOSPITAL_BAG', 'SURPRISE'] &&
+             data.note is string && data.note.size() <= 200 &&
+             data.completed is bool &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Private User Profile (strict owner isolation)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'role', 'calmSoundEnabled',
+                         'warmHapticsEnabled', 'dailyScreenFreeGoalMins', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'role', 'journeyId', 'calmSoundEnabled',
+                         'warmHapticsEnabled', 'dailyScreenFreeGoalMins', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'role', 'journeyId', 'calmSoundEnabled',
+                         'warmHapticsEnabled', 'dailyScreenFreeGoalMins', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 2. Partner Invite Lookup (secret code lookup only, no list)
+    match /invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidInviteCode(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidInviteCode(inviteCode) &&
+                       incoming().keys().hasAll([
+                         'journeyId', 'creatorUid', 'creatorName', 'creatorRole',
+                         'claimed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'journeyId', 'creatorUid', 'creatorName', 'creatorRole',
+                         'claimed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidInvite(incoming()) &&
+                       incoming().creatorUid == request.auth.uid &&
+                       incoming().claimed == false &&
+                       exists(/databases/$(database)/documents/journeys/$(incoming().journeyId)) &&
+                       get(/databases/$(database)/documents/journeys/$(incoming().journeyId)).data.creatorUid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidInviteCode(inviteCode) &&
+                       isValidInvite(incoming()) &&
+                       existing().claimed == false &&
+                       incoming().claimed == true &&
+                       incoming().journeyId == existing().journeyId &&
+                       incoming().creatorUid == existing().creatorUid &&
+                       incoming().creatorName == existing().creatorName &&
+                       incoming().creatorRole == existing().creatorRole &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['claimed', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidInviteCode(inviteCode) && existing().creatorUid == request.auth.uid;
+    }
+
+    // 3. Shared Couple Journey
+    match /journeys/{journeyId} {
+      allow get: if isSignedIn() && isValidId(journeyId) && (request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(journeyId) &&
+                       incoming().keys().hasAll([
+                         'creatorUid', 'memberUids', 'motherName', 'fatherName', 'babyNickname',
+                         'dueDateEpochDay', 'inviteCode', 'latestBlessing', 'latestBlessingFrom',
+                         'triviaScore', 'completedStoriesCount', 'screenFreeMinutesTotal',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'creatorUid', 'memberUids', 'motherName', 'fatherName', 'babyNickname',
+                         'dueDateEpochDay', 'inviteCode', 'latestBlessing', 'latestBlessingFrom',
+                         'triviaScore', 'completedStoriesCount', 'screenFreeMinutesTotal',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidJourney(incoming()) &&
+                       incoming().creatorUid == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(journeyId) &&
+                       isValidJourney(incoming()) &&
+                       incoming().creatorUid == existing().creatorUid &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action A: Partner Join via valid unclaimed invite code
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           existing().memberUids.size() == 1 &&
+                           incoming().memberUids.size() == 2 &&
+                           existing().memberUids[0] in incoming().memberUids &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'motherName', 'fatherName', 'updatedAt']) &&
+                           exists(/databases/$(database)/documents/invites/$(existing().inviteCode)) &&
+                           get(/databases/$(database)/documents/invites/$(existing().inviteCode)).data.journeyId == journeyId &&
+                           get(/databases/$(database)/documents/invites/$(existing().inviteCode)).data.claimed == false
+                         ) ||
+                         // Action B: Member updates shared journey details, blessings, or progress
+                         (
+                           (request.auth.uid in existing().memberUids) &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'motherName', 'fatherName', 'babyNickname', 'dueDateEpochDay',
+                             'latestBlessing', 'latestBlessingFrom', 'triviaScore',
+                             'completedStoriesCount', 'screenFreeMinutesTotal', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(journeyId) && existing().creatorUid == request.auth.uid;
+
+      // 3a. Shared Daily Health Logs
+      match /health_logs/{logId} {
+        allow get: if isSignedIn() && isValidId(journeyId) && isValidId(logId) && (request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'journeyId', 'memberUids', 'dateKey', 'waterGlasses', 'kickCount',
+                           'sleepHours', 'mood', 'vitaminsTaken', 'screenFreeMinutes',
+                           'updatedByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'journeyId', 'memberUids', 'dateKey', 'waterGlasses', 'kickCount',
+                           'sleepHours', 'mood', 'vitaminsTaken', 'screenFreeMinutes',
+                           'weightKg', 'bloodPressure', 'takenTabletNames', 'completedRoutineTitles',
+                           'updatedByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidHealthLog(incoming(), journeyId) &&
+                         incoming().dateKey == logId &&
+                         incoming().updatedByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         isJourneyMemberDoc(journeyId) &&
+                         incoming().memberUids == parentJourneyMembers(journeyId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(logId) &&
+                         isValidHealthLog(incoming(), journeyId) &&
+                         incoming().journeyId == existing().journeyId &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action A: Member updates daily health metrics & tablet/routine history
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().memberUids == existing().memberUids &&
+                             incoming().updatedByUid == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'waterGlasses', 'kickCount', 'sleepHours', 'mood',
+                               'vitaminsTaken', 'screenFreeMinutes', 'weightKg',
+                               'bloodPressure', 'takenTabletNames', 'completedRoutineTitles',
+                               'updatedByUid', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action B: Sync memberUids after partner joins
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                             isJourneyMemberDoc(journeyId) &&
+                             incoming().memberUids == parentJourneyMembers(journeyId)
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(journeyId) && isValidId(logId) && (request.auth.uid in existing().memberUids);
+      }
+
+      // 3b. Shared Daily Care Reminders
+      match /reminders/{reminderId} {
+        allow get: if isSignedIn() && isValidId(journeyId) && isValidId(reminderId) && (request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(reminderId) &&
+                         incoming().keys().hasAll([
+                           'journeyId', 'memberUids', 'title', 'timeLabel', 'hourOfDay',
+                           'minuteOfHour', 'category', 'lastCompletedDate', 'soundCue',
+                           'enabled', 'createdByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'journeyId', 'memberUids', 'title', 'timeLabel', 'hourOfDay',
+                           'minuteOfHour', 'category', 'lastCompletedDate', 'soundCue',
+                           'enabled', 'createdByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCareReminder(incoming(), journeyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         isJourneyMemberDoc(journeyId) &&
+                         incoming().memberUids == parentJourneyMembers(journeyId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(reminderId) &&
+                         isValidCareReminder(incoming(), journeyId) &&
+                         incoming().journeyId == existing().journeyId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action A: Member updates or toggles reminder
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().memberUids == existing().memberUids &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'title', 'timeLabel', 'hourOfDay', 'minuteOfHour', 'category',
+                               'lastCompletedDate', 'soundCue', 'enabled', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action B: Sync memberUids after partner joins
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                             isJourneyMemberDoc(journeyId) &&
+                             incoming().memberUids == parentJourneyMembers(journeyId)
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(journeyId) && isValidId(reminderId) && (request.auth.uid in existing().memberUids);
+      }
+
+      // 3c. Shared Doctor Appointments
+      match /appointments/{appointmentId} {
+        allow get: if isSignedIn() && isValidId(journeyId) && isValidId(appointmentId) && (request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(appointmentId) &&
+                         incoming().keys().hasAll([
+                           'journeyId', 'memberUids', 'title', 'doctorName', 'clinicLocation',
+                           'dateText', 'timeText', 'epochMillis', 'notes', 'completed',
+                           'createdByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'journeyId', 'memberUids', 'title', 'doctorName', 'clinicLocation',
+                           'dateText', 'timeText', 'epochMillis', 'notes', 'completed',
+                           'createdByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAppointment(incoming(), journeyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         isJourneyMemberDoc(journeyId) &&
+                         incoming().memberUids == parentJourneyMembers(journeyId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(appointmentId) &&
+                         isValidAppointment(incoming(), journeyId) &&
+                         incoming().journeyId == existing().journeyId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action A: Member updates or completes appointment
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().memberUids == existing().memberUids &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'title', 'doctorName', 'clinicLocation', 'dateText',
+                               'timeText', 'epochMillis', 'notes', 'completed', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action B: Sync memberUids after partner joins
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                             isJourneyMemberDoc(journeyId) &&
+                             incoming().memberUids == parentJourneyMembers(journeyId)
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(journeyId) && isValidId(appointmentId) && (request.auth.uid in existing().memberUids);
+      }
+
+      // 3d. Shared Milestone Notes & Letters to Baby
+      match /milestones/{milestoneId} {
+        allow get: if isSignedIn() && isValidId(journeyId) && isValidId(milestoneId) && (request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(milestoneId) &&
+                         incoming().keys().hasAll([
+                           'journeyId', 'memberUids', 'title', 'content', 'pregnancyWeek',
+                           'category', 'authorUid', 'authorName', 'authorRole', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'journeyId', 'memberUids', 'title', 'content', 'pregnancyWeek',
+                           'category', 'authorUid', 'authorName', 'authorRole', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMilestone(incoming(), journeyId) &&
+                         incoming().authorUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         isJourneyMemberDoc(journeyId) &&
+                         incoming().memberUids == parentJourneyMembers(journeyId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(milestoneId) &&
+                         isValidMilestone(incoming(), journeyId) &&
+                         incoming().journeyId == existing().journeyId &&
+                         incoming().authorUid == existing().authorUid &&
+                         incoming().authorName == existing().authorName &&
+                         incoming().authorRole == existing().authorRole &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action A: Author edits their milestone note
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             existing().authorUid == request.auth.uid &&
+                             incoming().memberUids == existing().memberUids &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'title', 'content', 'pregnancyWeek', 'category', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action B: Sync memberUids after partner joins
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                             isJourneyMemberDoc(journeyId) &&
+                             incoming().memberUids == parentJourneyMembers(journeyId)
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(journeyId) && isValidId(milestoneId) && (request.auth.uid in existing().memberUids);
+      }
+
+      // 3e. Shared Prenatal Tablets & Supplements
+      match /tablets/{tabletId} {
+        allow get: if isSignedIn() && isValidId(journeyId) && isValidId(tabletId) && (request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(tabletId) &&
+                         incoming().keys().hasAll([
+                           'journeyId', 'memberUids', 'name', 'dosage', 'mealTiming',
+                           'timeLabel', 'hourOfDay', 'minuteOfHour', 'notes', 'soundCue',
+                           'reminderEnabled', 'lastTakenDate', 'createdByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'journeyId', 'memberUids', 'name', 'dosage', 'mealTiming',
+                           'timeLabel', 'hourOfDay', 'minuteOfHour', 'notes', 'soundCue',
+                           'reminderEnabled', 'lastTakenDate', 'createdByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTablet(incoming(), journeyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         isJourneyMemberDoc(journeyId) &&
+                         incoming().memberUids == parentJourneyMembers(journeyId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(tabletId) &&
+                         isValidTablet(incoming(), journeyId) &&
+                         incoming().journeyId == existing().journeyId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action A: Member edits tablet details, toggles taken today, or toggles reminder
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().memberUids == existing().memberUids &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'name', 'dosage', 'mealTiming', 'timeLabel', 'hourOfDay',
+                               'minuteOfHour', 'notes', 'soundCue', 'reminderEnabled',
+                               'lastTakenDate', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action B: Sync memberUids after partner joins
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                             isJourneyMemberDoc(journeyId) &&
+                             incoming().memberUids == parentJourneyMembers(journeyId)
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(journeyId) && isValidId(tabletId) && (request.auth.uid in existing().memberUids);
+      }
+
+      // 3f. Shared Husband Care & Preparation Checklist
+      match /partner_tasks/{taskId} {
+        allow get: if isSignedIn() && isValidId(journeyId) && isValidId(taskId) && (request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll([
+                           'journeyId', 'memberUids', 'title', 'category', 'note',
+                           'completed', 'createdByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'journeyId', 'memberUids', 'title', 'category', 'note',
+                           'completed', 'createdByUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPartnerTask(incoming(), journeyId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         isJourneyMemberDoc(journeyId) &&
+                         incoming().memberUids == parentJourneyMembers(journeyId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(journeyId) &&
+                         isValidId(taskId) &&
+                         isValidPartnerTask(incoming(), journeyId) &&
+                         incoming().journeyId == existing().journeyId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action A: Member updates or toggles checklist task
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().memberUids == existing().memberUids &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'title', 'category', 'note', 'completed', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action B: Sync memberUids after partner joins
+                           (
+                             (request.auth.uid in existing().memberUids) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                             isJourneyMemberDoc(journeyId) &&
+                             incoming().memberUids == parentJourneyMembers(journeyId)
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(journeyId) && isValidId(taskId) && (request.auth.uid in existing().memberUids);
+      }
+    }
+  }
+}

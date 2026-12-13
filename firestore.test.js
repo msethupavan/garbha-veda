@@ -1,0 +1,688 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const MOTHER_UID = "mother_uid_101";
+const FATHER_UID = "father_uid_202";
+const OUTSIDER_UID = "outsider_uid_999";
+const JOURNEY_ID = "journey_lotus_1";
+const INVITE_CODE = "VEDA84";
+
+const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+function pastTime(msAgo = 5000) {
+  return new Date(Date.now() - msAgo);
+}
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) {
+    await testEnv.cleanup();
+  }
+});
+
+beforeEach(async () => {
+  if (testEnv) {
+    await testEnv.clearFirestore();
+  }
+});
+
+test("Unauthenticated users cannot read or write any collection", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  await assertFails(unauthDb.collection("users").doc(MOTHER_UID).get());
+  await assertFails(unauthDb.collection("journeys").doc(JOURNEY_ID).get());
+  await assertFails(unauthDb.collection("invites").doc(INVITE_CODE).get());
+  await assertFails(
+    unauthDb.collection("users").doc(MOTHER_UID).set({
+      userId: MOTHER_UID,
+      displayName: "Ananya",
+      role: "MOTHER",
+      calmSoundEnabled: true,
+      warmHapticsEnabled: true,
+      dailyScreenFreeGoalMins: 45,
+      createdAt: pastTime(),
+      updatedAt: pastTime(),
+    })
+  );
+});
+
+test("User profile enforces strict owner isolation and rejects shadow fields & future timestamps", async () => {
+  const motherDb = testEnv.authenticatedContext(MOTHER_UID).firestore();
+  const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+  const created = pastTime(10000);
+
+  await assertSucceeds(
+    motherDb.collection("users").doc(MOTHER_UID).set({
+      userId: MOTHER_UID,
+      displayName: "Ananya",
+      role: "MOTHER",
+      journeyId: JOURNEY_ID,
+      calmSoundEnabled: true,
+      warmHapticsEnabled: true,
+      dailyScreenFreeGoalMins: 45,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Partial update allowed
+  await assertSucceeds(
+    motherDb.collection("users").doc(MOTHER_UID).update({
+      dailyScreenFreeGoalMins: 60,
+      updatedAt: pastTime(1000),
+    })
+  );
+
+  // Outsider cannot read or modify mother's profile
+  await assertFails(outsiderDb.collection("users").doc(MOTHER_UID).get());
+  await assertFails(outsiderDb.collection("users").get());
+  await assertFails(
+    outsiderDb.collection("users").doc(MOTHER_UID).update({
+      displayName: "Hacked",
+      updatedAt: pastTime(1000),
+    })
+  );
+
+  // Shadow field & future timestamp rejected
+  await assertFails(
+    motherDb.collection("users").doc(MOTHER_UID).update({
+      isAdmin: true,
+      updatedAt: pastTime(1000),
+    })
+  );
+  await assertFails(
+    motherDb.collection("users").doc(MOTHER_UID).update({
+      dailyScreenFreeGoalMins: 50,
+      updatedAt: new Date(Date.now() + 60000),
+    })
+  );
+});
+
+test("Couple end-to-end flow: Mother creates journey & invite, Father connects, both sync subcollections", async () => {
+  const motherDb = testEnv.authenticatedContext(MOTHER_UID).firestore();
+  const fatherDb = testEnv.authenticatedContext(FATHER_UID).firestore();
+  const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+  const created = pastTime(15000);
+
+  // 1. Mother creates journey
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).set({
+      creatorUid: MOTHER_UID,
+      memberUids: [MOTHER_UID],
+      motherName: "Ananya",
+      fatherName: "",
+      babyNickname: "Little Lotus",
+      dueDateEpochDay: 20900,
+      inviteCode: INVITE_CODE,
+      latestBlessing: "Welcome to our sanctuary",
+      latestBlessingFrom: "Ananya",
+      triviaScore: 0,
+      completedStoriesCount: 0,
+      screenFreeMinutesTotal: 0,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // 2. Mother creates partner invite
+  await assertSucceeds(
+    motherDb.collection("invites").doc(INVITE_CODE).set({
+      journeyId: JOURNEY_ID,
+      creatorUid: MOTHER_UID,
+      creatorName: "Ananya",
+      creatorRole: "MOTHER",
+      claimed: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Invites cannot be listed
+  await assertFails(fatherDb.collection("invites").get());
+
+  // 3. Mother creates a starter health log & reminder before Father joins
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("health_logs").doc("2026-12-13").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID],
+      dateKey: "2026-12-13",
+      waterGlasses: 4,
+      kickCount: 3,
+      sleepHours: 8,
+      mood: "SERENE",
+      vitaminsTaken: true,
+      screenFreeMinutes: 20,
+      updatedByUid: MOTHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // 4. Father looks up invite code and joins journey
+  await assertSucceeds(fatherDb.collection("invites").doc(INVITE_CODE).get());
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).update({
+      memberUids: [MOTHER_UID, FATHER_UID],
+      fatherName: "Rohan",
+      updatedAt: pastTime(5000),
+    })
+  );
+  await assertSucceeds(
+    fatherDb.collection("invites").doc(INVITE_CODE).update({
+      claimed: true,
+      updatedAt: pastTime(4000),
+    })
+  );
+
+  // Outsider cannot join after Father claimed / 2 members already present
+  await assertFails(
+    outsiderDb.collection("journeys").doc(JOURNEY_ID).update({
+      memberUids: [MOTHER_UID, OUTSIDER_UID],
+      fatherName: "Eve",
+      updatedAt: pastTime(3000),
+    })
+  );
+
+  // 5. Mother propagates 2-member UID list to existing health log
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("health_logs").doc("2026-12-13").update({
+      memberUids: [MOTHER_UID, FATHER_UID],
+      updatedAt: pastTime(3000),
+    })
+  );
+
+  // 6. Father reads & lists shared health logs using exact Kotlin query filter
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("health_logs")
+      .where("memberUids", "array-contains", FATHER_UID)
+      .get()
+  );
+
+  // Unfiltered list query MUST be rejected
+  await assertFails(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("health_logs").get()
+  );
+
+  // Father sends warm blessing on shared journey
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).update({
+      latestBlessing: "Rest your eyes love, thinking of you both!",
+      latestBlessingFrom: "Rohan",
+      updatedAt: pastTime(2000),
+    })
+  );
+
+  // Father adds shared doctor appointment & milestone note
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("appointments").doc("appt_1").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      title: "20-Week Anomaly Scan",
+      doctorName: "Dr. Meera Sharma",
+      clinicLocation: "Lotus Maternity Clinic",
+      dateText: "22 Dec",
+      timeText: "10:30 AM",
+      epochMillis: 1798000000000,
+      notes: "Ask about iron dosage",
+      completed: false,
+      createdByUid: FATHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("milestones").doc("note_1").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      title: "Heard Baby's Heartbeat",
+      content: "So grateful to share this peaceful journey together.",
+      pregnancyWeek: 18,
+      category: "SCAN",
+      authorUid: FATHER_UID,
+      authorName: "Rohan",
+      authorRole: "FATHER",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Mother reads appointments & milestones with Kotlin query filters
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("appointments")
+      .where("memberUids", "array-contains", MOTHER_UID)
+      .get()
+  );
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("milestones")
+      .where("memberUids", "array-contains", MOTHER_UID)
+      .get()
+  );
+
+  // Outsider denied everywhere
+  await assertFails(outsiderDb.collection("journeys").doc(JOURNEY_ID).get());
+  await assertFails(
+    outsiderDb.collection("journeys").doc(JOURNEY_ID).collection("milestones").doc("note_1").get()
+  );
+  await assertFails(
+    outsiderDb.collection("journeys").doc(JOURNEY_ID).collection("appointments").doc("appt_1").get()
+  );
+});
+
+test("Rejects @DocumentId 'id' inside write payloads and immutable createdAt tampering", async () => {
+  const motherDb = testEnv.authenticatedContext(MOTHER_UID).firestore();
+  const created = pastTime(10000);
+
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).set({
+      creatorUid: MOTHER_UID,
+      memberUids: [MOTHER_UID],
+      motherName: "Ananya",
+      fatherName: "",
+      babyNickname: "Little Lotus",
+      dueDateEpochDay: 20900,
+      inviteCode: INVITE_CODE,
+      latestBlessing: "",
+      latestBlessingFrom: "",
+      triviaScore: 0,
+      completedStoriesCount: 0,
+      screenFreeMinutesTotal: 0,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Writing extra `id` field fails hasOnly check
+  await assertFails(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("reminders").doc("rem_1").set({
+      id: "rem_1",
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID],
+      title: "Morning almonds",
+      timeLabel: "08:00 AM",
+      hourOfDay: 8,
+      minuteOfHour: 0,
+      category: "NUTRITION",
+      lastCompletedDate: "",
+      soundCue: "CHIMES",
+      enabled: true,
+      createdByUid: MOTHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Valid reminder create & toggle
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("reminders").doc("rem_1").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID],
+      title: "Morning almonds",
+      timeLabel: "08:00 AM",
+      hourOfDay: 8,
+      minuteOfHour: 0,
+      category: "NUTRITION",
+      lastCompletedDate: "",
+      soundCue: "CHIMES",
+      enabled: true,
+      createdByUid: MOTHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Mutating immutable createdAt must fail
+  await assertFails(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("reminders").doc("rem_1").update({
+      createdAt: pastTime(1000),
+      updatedAt: pastTime(1000),
+    })
+  );
+});
+
+test("Prenatal tablets support couple CRUD, member sync, Kotlin list query, and reject unauthorized or malformed writes", async () => {
+  const motherDb = testEnv.authenticatedContext(MOTHER_UID).firestore();
+  const fatherDb = testEnv.authenticatedContext(FATHER_UID).firestore();
+  const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const created = pastTime(12000);
+
+  // Setup journey with both partners
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).set({
+      creatorUid: MOTHER_UID,
+      memberUids: [MOTHER_UID],
+      motherName: "Ananya",
+      fatherName: "",
+      babyNickname: "Little Lotus",
+      dueDateEpochDay: 20900,
+      inviteCode: INVITE_CODE,
+      latestBlessing: "",
+      latestBlessingFrom: "",
+      triviaScore: 0,
+      completedStoriesCount: 0,
+      screenFreeMinutesTotal: 0,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    motherDb.collection("invites").doc(INVITE_CODE).set({
+      journeyId: JOURNEY_ID,
+      creatorUid: MOTHER_UID,
+      creatorName: "Ananya",
+      creatorRole: "MOTHER",
+      claimed: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).update({
+      memberUids: [MOTHER_UID, FATHER_UID],
+      fatherName: "Rohan",
+      updatedAt: pastTime(6000),
+    })
+  );
+
+  // Mother creates a tablet schedule
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("tablets").doc("tab_iron").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      name: "Iron + Vitamin C",
+      dosage: "1 tablet",
+      mealTiming: "AFTER_MEAL",
+      timeLabel: "09:00 PM",
+      hourOfDay: 21,
+      minuteOfHour: 0,
+      notes: "Keep 2 hrs away from calcium",
+      soundCue: "CHIMES",
+      reminderEnabled: true,
+      lastTakenDate: "",
+      createdByUid: MOTHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Father lists tablets using exact Kotlin query filter & marks it taken today
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("tablets")
+      .where("memberUids", "array-contains", FATHER_UID)
+      .get()
+  );
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("tablets").doc("tab_iron").update({
+      lastTakenDate: "2026-12-13",
+      updatedAt: pastTime(2000),
+    })
+  );
+
+  // Mother edits dosage and timing
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("tablets").doc("tab_iron").update({
+      dosage: "1 tablet (60mg)",
+      timeLabel: "08:30 PM",
+      hourOfDay: 20,
+      minuteOfHour: 30,
+      updatedAt: pastTime(1000),
+    })
+  );
+
+  // Unfiltered list, outsider read/write, unauthenticated read, invalid enum, and extra id field all rejected
+  await assertFails(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("tablets").get()
+  );
+  await assertFails(
+    outsiderDb.collection("journeys").doc(JOURNEY_ID).collection("tablets").doc("tab_iron").get()
+  );
+  await assertFails(
+    unauthDb.collection("journeys").doc(JOURNEY_ID).collection("tablets").doc("tab_iron").get()
+  );
+  await assertFails(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("tablets").doc("tab_bad").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      name: "Bad Tablet",
+      dosage: "1 tab",
+      mealTiming: "INVALID_TIMING",
+      timeLabel: "08:00 AM",
+      hourOfDay: 8,
+      minuteOfHour: 0,
+      notes: "",
+      soundCue: "CHIMES",
+      reminderEnabled: true,
+      lastTakenDate: "",
+      createdByUid: MOTHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("tablets").doc("tab_extra").set({
+      id: "tab_extra",
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      name: "Extra Id",
+      dosage: "1 tab",
+      mealTiming: "AFTER_MEAL",
+      timeLabel: "08:00 AM",
+      hourOfDay: 8,
+      minuteOfHour: 0,
+      notes: "",
+      soundCue: "CHIMES",
+      reminderEnabled: true,
+      lastTakenDate: "",
+      createdByUid: MOTHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Member can delete tablet
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("tablets").doc("tab_iron").delete()
+  );
+});
+
+test("Daily history logs store takenTabletNames and completedRoutineTitles across multiple dates", async () => {
+  const motherDb = testEnv.authenticatedContext(MOTHER_UID).firestore();
+  const fatherDb = testEnv.authenticatedContext(FATHER_UID).firestore();
+  const created = pastTime(10000);
+
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).set({
+      creatorUid: MOTHER_UID,
+      memberUids: [MOTHER_UID],
+      motherName: "Ananya",
+      fatherName: "",
+      babyNickname: "Little Lotus",
+      dueDateEpochDay: 20900,
+      inviteCode: INVITE_CODE,
+      latestBlessing: "",
+      latestBlessingFrom: "",
+      triviaScore: 0,
+      completedStoriesCount: 0,
+      screenFreeMinutesTotal: 0,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    motherDb.collection("invites").doc(INVITE_CODE).set({
+      journeyId: JOURNEY_ID,
+      creatorUid: MOTHER_UID,
+      creatorName: "Ananya",
+      creatorRole: "MOTHER",
+      claimed: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).update({
+      memberUids: [MOTHER_UID, FATHER_UID],
+      fatherName: "Rohan",
+      updatedAt: pastTime(5000),
+    })
+  );
+
+  // Create history record with tablets & routines taken on 2026-12-12
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("health_logs").doc("2026-12-12").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      dateKey: "2026-12-12",
+      waterGlasses: 8,
+      kickCount: 11,
+      sleepHours: 8.0,
+      mood: "GRATEFUL",
+      vitaminsTaken: true,
+      screenFreeMinutes: 45,
+      takenTabletNames: ["Folic Acid 5mg", "Calcium + Vitamin D3", "Iron + Vitamin C"],
+      completedRoutineTitles: ["Morning warm water & soaked almonds"],
+      updatedByUid: MOTHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Update takenTabletNames on the same day
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("health_logs").doc("2026-12-12").update({
+      takenTabletNames: ["Folic Acid 5mg", "Calcium + Vitamin D3"],
+      updatedByUid: FATHER_UID,
+      updatedAt: pastTime(1000),
+    })
+  );
+
+  // Reject oversized history array (> 30 items)
+  const tooMany = Array.from({ length: 31 }, (_, i) => `Tab ${i}`);
+  await assertFails(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("health_logs").doc("2026-12-12").update({
+      takenTabletNames: tooMany,
+      updatedByUid: MOTHER_UID,
+      updatedAt: pastTime(500),
+    })
+  );
+});
+
+test("Husband checklist (partner_tasks) supports couple CRUD, Kotlin list query, and blocks outsiders/invalid writes", async () => {
+  const motherDb = testEnv.authenticatedContext(MOTHER_UID).firestore();
+  const fatherDb = testEnv.authenticatedContext(FATHER_UID).firestore();
+  const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+  const created = pastTime(10000);
+
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).set({
+      creatorUid: MOTHER_UID,
+      memberUids: [MOTHER_UID],
+      motherName: "Ananya",
+      fatherName: "",
+      babyNickname: "Little Lotus",
+      dueDateEpochDay: 20900,
+      inviteCode: INVITE_CODE,
+      latestBlessing: "",
+      latestBlessingFrom: "",
+      triviaScore: 0,
+      completedStoriesCount: 0,
+      screenFreeMinutesTotal: 0,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    motherDb.collection("invites").doc(INVITE_CODE).set({
+      journeyId: JOURNEY_ID,
+      creatorUid: MOTHER_UID,
+      creatorName: "Ananya",
+      creatorRole: "MOTHER",
+      claimed: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).update({
+      memberUids: [MOTHER_UID, FATHER_UID],
+      fatherName: "Rohan",
+      updatedAt: pastTime(5000),
+    })
+  );
+
+  // Father adds a hospital bag checklist task
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks").doc("task_1").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      title: "Pack Maa's hospital gowns and slippers",
+      category: "HOSPITAL_BAG",
+      note: "Keep near bedroom closet",
+      completed: false,
+      createdByUid: FATHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Mother lists tasks using exact Kotlin query & checks it off
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks")
+      .where("memberUids", "array-contains", MOTHER_UID)
+      .get()
+  );
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks").doc("task_1").update({
+      completed: true,
+      updatedAt: pastTime(1000),
+    })
+  );
+
+  // Unfiltered list, outsider read, and invalid category rejected
+  await assertFails(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks").get()
+  );
+  await assertFails(
+    outsiderDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks").doc("task_1").get()
+  );
+  await assertFails(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks").doc("task_bad").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      title: "Invalid",
+      category: "BOGUS",
+      note: "",
+      completed: false,
+      createdByUid: FATHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Father deletes task
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks").doc("task_1").delete()
+  );
+});
+
+
+
