@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.WaterDrop
@@ -82,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.AyurvedicDietCatalog
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.MaternalMood
@@ -118,6 +120,7 @@ fun JourneyHomeScreen(
     onOpenHistory: () -> Unit,
     onOpenPartnerChecklist: () -> Unit,
     onOpenMantras: () -> Unit,
+    onOpenAyurvedicDiet: () -> Unit,
     onShowMessage: (String) -> Unit,
     isGuestMode: Boolean = false,
     onSignInToSync: () -> Unit = {}
@@ -524,6 +527,66 @@ fun JourneyHomeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
+            }
+
+            // Trimester-Specific Ayurvedic Diet & Nutrition Quick Card
+            item {
+                val currentTrimester = remember(actualWeek) { journey.trimester(actualWeek) }
+                val dietPlan = remember(currentTrimester) { AyurvedicDietCatalog.planForTrimester(currentTrimester) }
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable {
+                            haptics.softBlossomTap(profile.warmHapticsEnabled)
+                            onOpenAyurvedicDiet()
+                        }
+                        .testTag("home_ayurvedic_diet_shortcut"),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.RestaurantMenu,
+                                contentDescription = "Ayurvedic diet and nutrition",
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Trimester $currentTrimester • Ayurvedic Diet",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "${dietPlan.title} • Sattvic meal plan, superfoods & safety guide",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Open Ayurvedic diet guide",
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
                     }
                 }
             }

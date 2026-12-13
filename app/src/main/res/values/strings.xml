@@ -6,9 +6,11 @@
     <string name="sign_in_subtitle">Follow your baby\'s growth week by week together, listen to Sanatana Dharma tales eyes-closed, and swap harsh phone alerts for soothing rain, river, and tanpura sounds.</string>
     <string name="nav_home">Journey</string>
     <string name="nav_sanctuary">Rest &amp; Play</string>
-    <string name="nav_wisdom">Stories</string>
+    <string name="nav_wisdom">Wisdom</string>
     <string name="nav_care">Care</string>
     <string name="nav_notes">Notes</string>
     <string name="calm_channel_name">Garbha Veda Gentle Nudges</string>
     <string name="calm_channel_description">Quiet rhythmic vibration pulses for daily prenatal care and doctor visits, with zero startling alarm beeps.</string>
+    <string name="privacy_policy_url">https://sites.google.com/view/garbha-veda-privacy</string>
+    <string name="support_email">msethu08@gmail.com</string>
 </resources>

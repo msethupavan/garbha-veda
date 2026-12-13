@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -70,6 +71,7 @@ import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
 import com.example.data.model.PartnerCareTask
 import com.example.data.model.PartnerTaskCategory
+import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
@@ -79,11 +81,12 @@ import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
-enum class CareSection { TABLETS, PARTNER_LIST, HISTORY, DAILY_ROUTINES, DOCTOR_VISITS }
+enum class CareSection { TABLETS, AYURVEDIC_DIET, PARTNER_LIST, HISTORY, DAILY_ROUTINES, DOCTOR_VISITS }
 
 @Composable
 fun CareScheduleScreen(
     profile: UserProfile,
+    journey: PregnancyJourney,
     selectedSection: CareSection,
     onSelectSection: (CareSection) -> Unit,
     healthLogs: List<DailyHealthLog>,
@@ -146,6 +149,16 @@ fun CareScheduleScreen(
                 modifier = Modifier.testTag("tab_tablets")
             )
             FilterChip(
+                selected = selectedSection == CareSection.AYURVEDIC_DIET,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectSection(CareSection.AYURVEDIC_DIET)
+                },
+                label = { Text("Ayurvedic Diet") },
+                leadingIcon = { Icon(Icons.Filled.RestaurantMenu, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_ayurvedic_diet")
+            )
+            FilterChip(
                 selected = selectedSection == CareSection.PARTNER_LIST,
                 onClick = {
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
@@ -200,6 +213,14 @@ fun CareScheduleScreen(
                     onToggleTabletReminder = onToggleTabletReminder,
                     onDeleteTablet = onDeleteTablet,
                     onShowMessage = onShowMessage,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            CareSection.AYURVEDIC_DIET -> {
+                AyurvedicDietScreen(
+                    profile = profile,
+                    journey = journey,
+                    haptics = haptics,
                     modifier = Modifier.weight(1f)
                 )
             }

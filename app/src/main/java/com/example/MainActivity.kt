@@ -72,6 +72,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.AuthScreen
 import com.example.auth.OnboardingJourneyScreen
 import com.example.auth.signOutUser
+import com.example.data.local.GuestLocalStore
 import com.example.data.model.CalmSoundCue
 import com.example.data.model.CareReminder
 import com.example.data.model.DailyHealthLog
@@ -138,15 +139,20 @@ private enum class MainTab(
 
 @Composable
 fun GarbhaAppRoot() {
+    val context = LocalContext.current
+    val guestStore = remember(context) { GuestLocalStore(context) }
+
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    var isGuestMode by remember { mutableStateOf(false) }
-    var guestInitialNickname by remember { mutableStateOf("Little Lotus") }
-    var guestInitialDueEpochDay by remember { mutableStateOf(defaultDueDateEpochDay()) }
+    var isGuestMode by remember {
+        mutableStateOf(Firebase.auth.currentUser == null && guestStore.isGuestSessionActive())
+    }
+    var pendingGuestSetup by remember { mutableStateOf<Pair<String, Long>?>(null) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
             if (auth.currentUser != null) {
+                guestStore.setGuestSessionActive(false)
                 isGuestMode = false
             }
         }
@@ -166,20 +172,24 @@ fun GarbhaAppRoot() {
         }
         isGuestMode -> {
             GuestSanctuaryShell(
-                initialBabyNickname = guestInitialNickname,
-                initialDueDateEpochDay = guestInitialDueEpochDay,
-                onExitGuestForSignIn = { isGuestMode = false }
+                pendingSetup = pendingGuestSetup,
+                onConsumePendingSetup = { pendingGuestSetup = null },
+                onExitGuestForSignIn = {
+                    guestStore.setGuestSessionActive(false)
+                    isGuestMode = false
+                }
             )
         }
         else -> {
             AuthScreen(
                 onAuthSuccess = {
+                    guestStore.setGuestSessionActive(false)
                     isGuestMode = false
                     currentUser = Firebase.auth.currentUser
                 },
                 onContinueAsGuest = { nickname, dueEpochDay ->
-                    guestInitialNickname = nickname
-                    guestInitialDueEpochDay = dueEpochDay
+                    pendingGuestSetup = nickname to dueEpochDay
+                    guestStore.setGuestSessionActive(true)
                     isGuestMode = true
                 }
             )
@@ -189,17 +199,25 @@ fun GarbhaAppRoot() {
 
 @Composable
 private fun GuestSanctuaryShell(
-    initialBabyNickname: String,
-    initialDueDateEpochDay: Long,
+    pendingSetup: Pair<String, Long>?,
+    onConsumePendingSetup: () -> Unit,
     onExitGuestForSignIn: () -> Unit
 ) {
     val guestVm: GuestGarbhaViewModel = viewModel(
         key = "guest_local_vm",
-        factory = viewModelFactory { initializer { GuestGarbhaViewModel() } }
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) { "APPLICATION_KEY missing" }
+                GuestGarbhaViewModel(GuestLocalStore(app))
+            }
+        }
     )
 
-    LaunchedEffect(initialBabyNickname, initialDueDateEpochDay) {
-        guestVm.updateJourneyInfo(initialBabyNickname, initialDueDateEpochDay)
+    LaunchedEffect(pendingSetup) {
+        pendingSetup?.let { (nickname, dueEpochDay) ->
+            guestVm.applyInitialSetupIfRequested(nickname, dueEpochDay)
+            onConsumePendingSetup()
+        }
     }
 
     val profile by guestVm.profile.collectAsStateWithLifecycle()
@@ -260,6 +278,7 @@ private fun GuestSanctuaryShell(
         onDeleteMilestone = guestVm::deleteMilestone,
         onUpdateCalmPreferences = guestVm::updateCalmPreferences,
         onUpdateJourneyInfo = guestVm::updateJourneyInfo,
+        onResetGuestData = guestVm::resetLocalGuestData,
         onSignOutOrExitGuest = onExitGuestForSignIn
     )
 }
@@ -445,6 +464,7 @@ private fun SanctuaryScaffoldShell(
     onDeleteMilestone: (String) -> Unit,
     onUpdateCalmPreferences: (Boolean, Boolean, Long) -> Unit,
     onUpdateJourneyInfo: (String, Long) -> Unit,
+    onResetGuestData: (() -> Unit)? = null,
     onSignOutOrExitGuest: () -> Unit
 ) {
     val context = LocalContext.current
@@ -656,6 +676,10 @@ private fun SanctuaryScaffoldShell(
                                     selectedWisdomTab = WisdomTab.MANTRAS_AUDIO
                                     selectedTab = MainTab.WISDOM
                                 },
+                                onOpenAyurvedicDiet = {
+                                    selectedCareSection = CareSection.AYURVEDIC_DIET
+                                    selectedTab = MainTab.CARE
+                                },
                                 onShowMessage = onPostToast,
                                 isGuestMode = isGuestMode,
                                 onSignInToSync = ::cleanupAndLeave
@@ -697,6 +721,7 @@ private fun SanctuaryScaffoldShell(
                             )
                             MainTab.CARE -> CareScheduleScreen(
                                 profile = profile,
+                                journey = journey,
                                 selectedSection = selectedCareSection,
                                 onSelectSection = { selectedCareSection = it },
                                 healthLogs = healthLogs,
@@ -769,6 +794,8 @@ private fun SanctuaryScaffoldShell(
                     onUpdateCalmPreferences(sound, pulses, goal)
                 },
                 onUpdateJourneyInfo = onUpdateJourneyInfo,
+                onResetGuestData = onResetGuestData,
+                onShowMessage = onPostToast,
                 onSignOut = {
                     showSettingsDialog = false
                     cleanupAndLeave()

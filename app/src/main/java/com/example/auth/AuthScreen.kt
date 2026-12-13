@@ -1,5 +1,7 @@
 package com.example.auth
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.data.local.GuestLocalStore
 import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.dueDateEpochDayFromPregnancyAge
 import com.example.data.model.formatEpochDay
@@ -289,12 +292,34 @@ fun AuthScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                val privacyUrl = stringResource(R.string.privacy_policy_url)
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl)))
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .testTag("auth_privacy_policy_button")
+                ) {
+                    Text(
+                        text = "Privacy Policy & Wellness Info",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }
 
     if (showGuestAgeDialog) {
+        val savedJourney = remember(context) { GuestLocalStore(context).loadJourney() }
         GuestBabyAgeDialog(
+            initialNickname = savedJourney?.babyNickname ?: "Little Lotus",
+            initialWeeks = savedJourney?.currentPregnancyWeek() ?: 16,
+            initialExtraDays = savedJourney?.currentPregnancyDaysIntoWeek() ?: 0,
             onConfirm = { nickname, dueEpochDay ->
                 showGuestAgeDialog = false
                 onContinueAsGuest(nickname, dueEpochDay)
@@ -306,12 +331,15 @@ fun AuthScreen(
 
 @Composable
 private fun GuestBabyAgeDialog(
+    initialNickname: String = "Little Lotus",
+    initialWeeks: Int = 16,
+    initialExtraDays: Int = 0,
     onConfirm: (babyNickname: String, dueDateEpochDay: Long) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var babyNickname by remember { mutableStateOf("Little Lotus") }
-    var weeks by remember { mutableIntStateOf(16) }
-    var extraDays by remember { mutableIntStateOf(0) }
+    var babyNickname by remember { mutableStateOf(initialNickname) }
+    var weeks by remember { mutableIntStateOf(initialWeeks) }
+    var extraDays by remember { mutableIntStateOf(initialExtraDays) }
 
     val dueEpochDay = remember(weeks, extraDays) {
         dueDateEpochDayFromPregnancyAge(weeks, extraDays)

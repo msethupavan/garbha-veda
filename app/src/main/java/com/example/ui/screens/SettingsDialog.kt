@@ -1,20 +1,28 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -36,9 +44,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
+import com.example.R
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.data.model.dueDateEpochDayFromPregnancyAge
@@ -52,15 +65,24 @@ fun CalmSettingsDialog(
     isGuestMode: Boolean = false,
     onUpdateCalmPreferences: (Boolean, Boolean, Long) -> Unit,
     onUpdateJourneyInfo: (String, Long) -> Unit,
+    onResetGuestData: (() -> Unit)? = null,
+    onShowMessage: (String) -> Unit = {},
     onSignOut: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val privacyUrl = stringResource(R.string.privacy_policy_url)
+    val supportEmail = stringResource(R.string.support_email)
+
     var calmSound by remember(profile) { mutableStateOf(profile.calmSoundEnabled) }
     var gentlePulses by remember(profile) { mutableStateOf(profile.warmHapticsEnabled) }
     var goalMins by remember(profile) { mutableFloatStateOf(profile.dailyScreenFreeGoalMins.toFloat().coerceIn(15f, 180f)) }
     var babyNickname by remember(journey) { mutableStateOf(journey.babyNickname) }
     var pregnancyWeeks by remember(journey) { mutableIntStateOf(journey.currentPregnancyWeek()) }
     var pregnancyDays by remember(journey) { mutableIntStateOf(journey.currentPregnancyDaysIntoWeek()) }
+
+    var showDisclaimerDialog by remember { mutableStateOf(false) }
+    var showResetConfirmDialog by remember { mutableStateOf(false) }
 
     val updatedDueEpochDay = remember(pregnancyWeeks, pregnancyDays) {
         dueDateEpochDayFromPregnancyAge(pregnancyWeeks, pregnancyDays)
@@ -76,7 +98,7 @@ fun CalmSettingsDialog(
             ) {
                 Text(
                     text = if (isGuestMode) {
-                        "Local Guest Mode • Sign in with Google to link husband & wife"
+                        "Local Guest Mode (saved on this device) • Sign in with Google to link husband & wife"
                     } else {
                         "${profile.displayName} (${profile.parsedRole().sanskritTitle}) • Partner Code: ${journey.inviteCode}"
                     },
@@ -196,12 +218,102 @@ fun CalmSettingsDialog(
 
                 HorizontalDivider()
 
+                // Wellness Transparency, Privacy & Data Controls
+                Text(
+                    text = "Privacy, Wellness & Account",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val opened = runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl))
+                                context.startActivity(intent)
+                            }.isSuccess
+                            if (!opened) {
+                                onShowMessage("Privacy Policy: $privacyUrl")
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_privacy_policy_button")
+                    ) {
+                        Icon(Icons.Filled.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Privacy", maxLines = 1)
+                    }
+
+                    OutlinedButton(
+                        onClick = { showDisclaimerDialog = true },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_medical_disclaimer_button")
+                    ) {
+                        Icon(Icons.Filled.HealthAndSafety, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Medical Info", maxLines = 1)
+                    }
+                }
+
+                if (isGuestMode && onResetGuestData != null) {
+                    TextButton(
+                        onClick = { showResetConfirmDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_reset_guest_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteForever,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Clear Local Guest Data", color = MaterialTheme.colorScheme.error)
+                    }
+                } else if (!isGuestMode) {
+                    TextButton(
+                        onClick = {
+                            val mailto = Uri.parse(
+                                "mailto:$supportEmail?subject=" +
+                                    Uri.encode("Garbha Veda Account & Data Deletion Request") +
+                                    "&body=" +
+                                    Uri.encode("Please delete my Garbha Veda account and synced journey data.\n\nAccount Name: ${profile.displayName}\nPartner Code: ${journey.inviteCode}")
+                            )
+                            val opened = runCatching {
+                                context.startActivity(Intent(Intent.ACTION_SENDTO, mailto))
+                            }.isSuccess
+                            if (!opened) {
+                                onShowMessage("Email $supportEmail to request full account & data deletion.")
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_delete_account_request_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteForever,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Request Data / Account Deletion", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+
                 OutlinedButton(
                     onClick = onSignOut,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp)
                         .testTag("settings_sign_out_button")
                 ) {
                     Text(
@@ -209,6 +321,14 @@ fun CalmSettingsDialog(
                         color = if (isGuestMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     )
                 }
+
+                Text(
+                    text = "Garbha Veda v${BuildConfig.VERSION_NAME} • Private Couple Sanctuary",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
@@ -230,4 +350,67 @@ fun CalmSettingsDialog(
             TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
+
+    if (showDisclaimerDialog) {
+        AlertDialog(
+            onDismissRequest = { showDisclaimerDialog = false },
+            title = { Text("Medical & Wellness Disclaimer", style = MaterialTheme.typography.headlineSmall) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Garbha Veda is designed for Garbha Sanskar enrichment, mindful relaxation, traditional Ayurvedic nutrition inspiration, and personal pregnancy journaling.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "It is not a medical device and does not provide medical diagnosis, clinical advice, or emergency care. Always consult a qualified OB-GYN, midwife, or healthcare provider regarding fetal kick counts, prenatal tablets, blood pressure, diet changes, or any symptoms.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Support & Privacy Contact: $supportEmail",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showDisclaimerDialog = false }) {
+                    Text("Understood")
+                }
+            }
+        )
+    }
+
+    if (showResetConfirmDialog && onResetGuestData != null) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirmDialog = false },
+            title = { Text("Clear Local Guest Data?", style = MaterialTheme.typography.headlineSmall) },
+            text = {
+                Text(
+                    text = "This will erase your locally saved Guest logs, tablets, doctor visits, milestones, and checklist progress on this device.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showResetConfirmDialog = false
+                        onResetGuestData()
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Clear Data")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirmDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
