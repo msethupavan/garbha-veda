@@ -1,9 +1,5 @@
 package com.example.ui.screens
 
-import android.os.Handler
-import android.os.Looper
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -34,31 +30,34 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +69,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -78,20 +76,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.CalmSoundCue
 import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.GarbhaMantra
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
-import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
-import com.example.i18n.configureTtsLanguage
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.NightTempleBg
 import com.example.wellness.CalmSoundEngine
+import com.example.wellness.MantraAudioPlayer
+import com.example.wellness.MantraPlayerStatus
 import com.example.wellness.WarmHapticEngine
 
-private val REPEAT_OPTIONS = listOf(3 to "3x", 5 to "5x", 11 to "11x", 0 to "Loop")
+private val REPEAT_OPTIONS = listOf(1 to "1x", 3 to "3x", 5 to "5x", 11 to "11x", 0 to "Loop")
 
 @Composable
 fun MantrasAudioScreen(
@@ -99,136 +98,68 @@ fun MantrasAudioScreen(
     journey: PregnancyJourney,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
+    mantraPlayer: MantraAudioPlayer,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val strings = LocalAppStrings.current
-    val appLanguage = LocalAppLanguage.current
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
-    var ttsReady by remember { mutableStateOf(false) }
-    var activeMantra by remember { mutableStateOf<GarbhaMantra?>(null) }
-    var isChanting by remember { mutableStateOf(false) }
-    var repeatTarget by remember { mutableIntStateOf(5) } // 0 = continuous loop
-    var currentChantCount by remember { mutableIntStateOf(0) }
-    var backgroundDroneEnabled by remember { mutableStateOf(true) }
-    var activeStandaloneCue by remember { mutableStateOf<CalmSoundCue?>(soundEngine.activeSound()) }
+    var selectedMantra by remember { mutableStateOf(GarbhaContentCatalog.mantras.first()) }
+    var repeatTarget by remember { mutableIntStateOf(3) } // 0 = continuous loop
+    var backgroundDroneEnabled by remember { mutableStateOf(false) }
     var expandedMantraId by remember { mutableStateOf<String?>(GarbhaContentCatalog.mantras.firstOrNull()?.id) }
     var showEyesClosedOverlay by remember { mutableStateOf(false) }
 
-    // Mutable refs read safely from UtteranceProgressListener background callback
-    val stateHolder = remember {
-        object {
-            var chanting = false
-            var mantra: GarbhaMantra? = null
-            var target = 5
-            var count = 0
-            var tts: TextToSpeech? = null
-            var startedDrone = false
-        }
-    }
+    val playbackState by mantraPlayer.state.collectAsStateWithLifecycle()
+    val activeAmbientSound by soundEngine.activeAmbientSound.collectAsStateWithLifecycle()
 
-    fun stopAllChanting(stopDroneToo: Boolean = true) {
-        stateHolder.chanting = false
-        isChanting = false
-        currentChantCount = 0
-        try {
-            stateHolder.tts?.stop()
-        } catch (_: Exception) {
-        }
-        if (stopDroneToo && stateHolder.startedDrone) {
+    fun stopAllPlayback(stopDroneToo: Boolean = true) {
+        mantraPlayer.stop()
+        if (stopDroneToo) {
             soundEngine.stopAmbient()
-            stateHolder.startedDrone = false
-            activeStandaloneCue = null
         }
     }
 
-    fun speakNextCycle() {
-        val m = stateHolder.mantra ?: return
-        if (!stateHolder.chanting) return
-        val nextNum = stateHolder.count + 1
-        stateHolder.count = nextNum
-        currentChantCount = nextNum
-        val uttId = "mantra_${m.id}_$nextNum"
-        try {
-            stateHolder.tts?.speak(m.spokenChant, TextToSpeech.QUEUE_FLUSH, null, uttId)
-        } catch (_: Exception) {
-            stopAllChanting()
+    fun startRecitation(mantra: GarbhaMantra, overrideTarget: Int? = null) {
+        val effectiveTarget = overrideTarget ?: if (!mantra.isShortMantra && repeatTarget > 3) {
+            1
+        } else {
+            repeatTarget
         }
-    }
-
-    fun startChantingMantra(mantra: GarbhaMantra) {
-        if (!ttsReady) return
-        stopAllChanting(stopDroneToo = false)
-        activeMantra = mantra
+        repeatTarget = effectiveTarget
+        selectedMantra = mantra
         expandedMantraId = mantra.id
-        stateHolder.mantra = mantra
-        stateHolder.target = repeatTarget
-        stateHolder.count = 0
-        stateHolder.chanting = true
-        isChanting = true
         haptics.breathWave(profile.warmHapticsEnabled)
         if (backgroundDroneEnabled && profile.calmSoundEnabled) {
             soundEngine.startAmbient(mantra.pairedSound, true)
-            stateHolder.startedDrone = true
-            activeStandaloneCue = mantra.pairedSound
         }
-        speakNextCycle()
+        mantraPlayer.playMantra(mantra, effectiveTarget)
     }
 
-    val tts = remember(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                configureTtsLanguage(engine, appLanguage)
-                engine?.setSpeechRate(0.68f)
-                engine?.setPitch(0.92f)
-                engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {}
-                    override fun onError(utteranceId: String?) {
-                        mainHandler.post { stopAllChanting() }
-                    }
-                    override fun onDone(utteranceId: String?) {
-                        mainHandler.postDelayed({
-                            if (!stateHolder.chanting) return@postDelayed
-                            val target = stateHolder.target
-                            if (target == 0 || stateHolder.count < target) {
-                                speakNextCycle()
-                            } else {
-                                haptics.lotusShimmer(profile.warmHapticsEnabled)
-                                stopAllChanting(stopDroneToo = true)
-                            }
-                        }, 1100L)
-                    }
-                })
-                ttsReady = true
+    fun pauseOrResumeRecitation(mantra: GarbhaMantra) {
+        when (playbackState.status) {
+            MantraPlayerStatus.PLAYING -> {
+                mantraPlayer.pause()
+                if (backgroundDroneEnabled) {
+                    soundEngine.stopAmbient()
+                }
             }
-        }
-        stateHolder.tts = engine
-        engine
-    }
-
-    LaunchedEffect(appLanguage, ttsReady) {
-        if (ttsReady) {
-            configureTtsLanguage(tts, appLanguage)
+            MantraPlayerStatus.PAUSED -> {
+                mantraPlayer.resume()
+                if (backgroundDroneEnabled && profile.calmSoundEnabled) {
+                    soundEngine.startAmbient(mantra.pairedSound, true)
+                }
+            }
+            else -> Unit
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            stateHolder.chanting = false
-            mainHandler.removeCallbacksAndMessages(null)
-            try {
-                tts.stop()
-                tts.shutdown()
-            } catch (_: Exception) {
-            }
-            if (stateHolder.startedDrone) {
-                soundEngine.stopAmbient()
-                stateHolder.startedDrone = false
-            }
-        }
+    val activeMantra = remember(playbackState.activeMantraId, selectedMantra) {
+        GarbhaContentCatalog.mantras.firstOrNull { it.id == playbackState.activeMantraId } ?: selectedMantra
     }
+    val isLoading = playbackState.status == MantraPlayerStatus.LOADING
+    val isPlaying = playbackState.status == MantraPlayerStatus.PLAYING
+    val isPaused = playbackState.status == MantraPlayerStatus.PAUSED
+    val isActiveSession = isPlaying || isPaused || isLoading
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -239,13 +170,12 @@ fun MantrasAudioScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Active Mantra Player Hero Card
+            // Active Vedic Recitation Hero Player Card
             item {
-                val featured = activeMantra ?: GarbhaContentCatalog.mantras.first()
                 Card(
                     shape = RoundedCornerShape(26.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -265,68 +195,166 @@ fun MantrasAudioScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(46.dp)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = if (isChanting) Icons.Filled.GraphicEq else Icons.Filled.SelfImprovement,
-                                        contentDescription = "Mantra audio player",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                                    if (isLoading) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(22.dp),
+                                            strokeWidth = 2.5.dp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = if (isPlaying) Icons.Filled.GraphicEq else Icons.Filled.SelfImprovement,
+                                            contentDescription = "Vedic mantra player",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
-                                Column {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Verified,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = when (playbackState.status) {
+                                                MantraPlayerStatus.LOADING -> "Loading Vedic Audio..."
+                                                MantraPlayerStatus.PLAYING -> strings.chantingNow
+                                                MantraPlayerStatus.PAUSED -> "Recitation Paused"
+                                                else -> "${strings.garbhaMantras} • Authentic Audio"
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                     Text(
-                                        text = if (isChanting) strings.chantingNow else strings.garbhaMantras,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Text(
-                                        text = featured.title,
+                                        text = activeMantra.title,
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Text(
-                                        text = if (isChanting) {
-                                            val countLabel = if (repeatTarget == 0) "Chant $currentChantCount • Loop" else "Chant $currentChantCount of $repeatTarget"
-                                            "$countLabel • Rest your eyes"
+                                        text = if (isPlaying || isPaused) {
+                                            val repLabel = if (playbackState.targetRepetitions == 0) {
+                                                "Chant ${playbackState.currentRepetition} • Loop"
+                                            } else {
+                                                "Chant ${playbackState.currentRepetition} of ${playbackState.targetRepetitions}"
+                                            }
+                                            "$repLabel • ${formatAudioMillis(playbackState.currentPositionMs)} / ${formatAudioMillis(playbackState.durationMs)}"
                                         } else {
-                                            "Slow calm chanting for Maa & ${journey.babyNickname}"
+                                            "${activeMantra.scriptureSource} • ${activeMantra.durationLabel} • For Maa & ${journey.babyNickname}"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
                                     )
                                 }
                             }
-                            FilledTonalIconButton(
-                                onClick = {
-                                    if (isChanting) {
-                                        haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                        stopAllChanting()
-                                    } else {
-                                        startChantingMantra(featured)
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (isPlaying || isPaused) {
+                                    FilledTonalIconButton(
+                                        onClick = {
+                                            haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                            pauseOrResumeRecitation(activeMantra)
+                                        },
+                                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("mantra_hero_pause_resume_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                            contentDescription = if (isPlaying) "Pause recitation" else "Resume recitation"
+                                        )
                                     }
-                                },
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ),
+                                    FilledTonalIconButton(
+                                        onClick = {
+                                            haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                            stopAllPlayback()
+                                        },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("mantra_hero_stop_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Stop,
+                                            contentDescription = "Stop recitation"
+                                        )
+                                    }
+                                } else {
+                                    FilledTonalIconButton(
+                                        onClick = {
+                                            if (isLoading) {
+                                                stopAllPlayback()
+                                            } else {
+                                                startRecitation(activeMantra)
+                                            }
+                                        },
+                                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("mantra_hero_play_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isLoading) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                            contentDescription = if (isLoading) "Cancel loading" else "Play authentic recitation"
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Live Audio Progress Bar when playing or paused
+                        if (isActiveSession && playbackState.durationMs > 0) {
+                            val progress = (playbackState.currentPositionMs.toFloat() / playbackState.durationMs.toFloat())
+                                .coerceIn(0f, 1f)
+                            LinearProgressIndicator(
+                                progress = { progress },
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("mantra_hero_play_button")
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(50)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+                            )
+                        }
+
+                        // Error Banner with Retry guidance if network unavailable on first fetch
+                        playbackState.errorMessage?.let { err ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(
-                                    imageVector = if (isChanting) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                    contentDescription = if (isChanting) "Stop chanting" else "Start chanting"
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(12.dp)
                                 )
                             }
                         }
 
                         // Repeat Count Chips
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -340,7 +368,7 @@ fun MantrasAudioScreen(
                                     onClick = {
                                         haptics.softBlossomTap(profile.warmHapticsEnabled)
                                         repeatTarget = countVal
-                                        stateHolder.target = countVal
+                                        mantraPlayer.setTargetRepetitions(countVal)
                                     },
                                     label = { Text(label) },
                                     modifier = Modifier.testTag("mantra_repeat_$label")
@@ -348,7 +376,7 @@ fun MantrasAudioScreen(
                             }
                         }
 
-                        // Background Tanpura/Nature Drone Toggle + Eyes-Closed Dim Mode Button
+                        // Optional Soft Tanpura / Nature Drone Toggle
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -366,7 +394,7 @@ fun MantrasAudioScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Tanpura & Nature Drone",
+                                    text = "Soft Nature Drone Behind Chant",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -375,15 +403,10 @@ fun MantrasAudioScreen(
                                 checked = backgroundDroneEnabled,
                                 onCheckedChange = { enabled ->
                                     backgroundDroneEnabled = enabled
-                                    if (!enabled && stateHolder.startedDrone) {
+                                    if (!enabled) {
                                         soundEngine.stopAmbient()
-                                        stateHolder.startedDrone = false
-                                        activeStandaloneCue = null
-                                    } else if (enabled && isChanting && profile.calmSoundEnabled) {
-                                        val cue = (activeMantra ?: featured).pairedSound
-                                        soundEngine.startAmbient(cue, true)
-                                        stateHolder.startedDrone = true
-                                        activeStandaloneCue = cue
+                                    } else if (isPlaying && profile.calmSoundEnabled) {
+                                        soundEngine.startAmbient(activeMantra.pairedSound, true)
                                     }
                                 },
                                 modifier = Modifier.testTag("mantra_drone_switch")
@@ -393,8 +416,8 @@ fun MantrasAudioScreen(
                         FilledTonalButton(
                             onClick = {
                                 haptics.breathWave(profile.warmHapticsEnabled)
-                                if (!isChanting && ttsReady) {
-                                    startChantingMantra(featured)
+                                if (!isActiveSession) {
+                                    startRecitation(activeMantra)
                                 }
                                 showEyesClosedOverlay = true
                             },
@@ -437,19 +460,15 @@ fun MantrasAudioScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             CalmSoundCue.entries.forEach { cue ->
-                                val playing = activeStandaloneCue == cue
+                                val playing = activeAmbientSound == cue
                                 FilterChip(
                                     selected = playing,
                                     onClick = {
                                         haptics.softBlossomTap(profile.warmHapticsEnabled)
                                         if (playing) {
                                             soundEngine.stopAmbient()
-                                            stateHolder.startedDrone = false
-                                            activeStandaloneCue = null
                                         } else {
                                             soundEngine.startAmbient(cue, profile.calmSoundEnabled)
-                                            stateHolder.startedDrone = true
-                                            activeStandaloneCue = if (profile.calmSoundEnabled) cue else null
                                         }
                                     },
                                     label = { Text(cue.label) },
@@ -461,26 +480,45 @@ fun MantrasAudioScreen(
                 }
             }
 
-            // Sacred Mantras List
+            // Authentic Sanskrit Vedic Mantras List
             items(GarbhaContentCatalog.mantras, key = { it.id }) { mantra ->
-                val isThisActive = isChanting && activeMantra?.id == mantra.id
+                val isThisMantra = playbackState.activeMantraId == mantra.id
+                val isThisPlaying = isThisMantra && isPlaying
+                val isThisPaused = isThisMantra && isPaused
+                val isThisLoading = isThisMantra && isLoading
                 val isExpanded = expandedMantraId == mantra.id
+                val isCached = playbackState.cachedMantraIds.contains(mantra.id)
+
                 MantraCard(
                     mantra = mantra,
-                    isPlaying = isThisActive,
+                    isPlaying = isThisPlaying,
+                    isPaused = isThisPaused,
+                    isLoading = isThisLoading,
+                    isCachedOffline = isCached,
                     isExpanded = isExpanded,
-                    ttsReady = ttsReady,
                     onToggleExpand = {
                         haptics.softBlossomTap(profile.warmHapticsEnabled)
                         expandedMantraId = if (isExpanded) null else mantra.id
                     },
                     onTogglePlay = {
-                        if (isThisActive) {
-                            haptics.softBlossomTap(profile.warmHapticsEnabled)
-                            stopAllChanting()
-                        } else {
-                            startChantingMantra(mantra)
+                        when {
+                            isThisPlaying || isThisPaused -> {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                pauseOrResumeRecitation(mantra)
+                            }
+                            isThisLoading -> {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                stopAllPlayback()
+                            }
+                            else -> {
+                                val defaultReps = if (mantra.isShortMantra) repeatTarget.coerceAtLeast(1) else 1
+                                startRecitation(mantra, overrideTarget = defaultReps)
+                            }
                         }
+                    },
+                    onStop = {
+                        haptics.softBlossomTap(profile.warmHapticsEnabled)
+                        stopAllPlayback()
                     }
                 )
             }
@@ -488,18 +526,23 @@ fun MantrasAudioScreen(
     }
 
     if (showEyesClosedOverlay) {
-        val current = activeMantra ?: GarbhaContentCatalog.mantras.first()
         EyesClosedMantraDialog(
-            mantra = current,
-            isChanting = isChanting,
-            currentChantCount = currentChantCount,
-            repeatTarget = repeatTarget,
+            mantra = activeMantra,
+            status = playbackState.status,
+            currentChantCount = playbackState.currentRepetition,
+            repeatTarget = playbackState.targetRepetitions,
+            positionMs = playbackState.currentPositionMs,
+            durationMs = playbackState.durationMs,
             onTogglePlay = {
-                if (isChanting) {
-                    stopAllChanting()
-                } else {
-                    startChantingMantra(current)
+                when (playbackState.status) {
+                    MantraPlayerStatus.PLAYING, MantraPlayerStatus.PAUSED -> pauseOrResumeRecitation(activeMantra)
+                    MantraPlayerStatus.LOADING -> stopAllPlayback()
+                    else -> startRecitation(activeMantra)
                 }
+            },
+            onStopAndDismiss = {
+                stopAllPlayback()
+                showEyesClosedOverlay = false
             },
             onDismiss = {
                 showEyesClosedOverlay = false
@@ -512,15 +555,19 @@ fun MantrasAudioScreen(
 private fun MantraCard(
     mantra: GarbhaMantra,
     isPlaying: Boolean,
+    isPaused: Boolean,
+    isLoading: Boolean,
+    isCachedOffline: Boolean,
     isExpanded: Boolean,
-    ttsReady: Boolean,
     onToggleExpand: () -> Unit,
-    onTogglePlay: () -> Unit
+    onTogglePlay: () -> Unit,
+    onStop: () -> Unit
 ) {
+    val isActive = isPlaying || isPaused || isLoading
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isPlaying) {
+            containerColor = if (isActive) {
                 MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLowest
@@ -539,29 +586,36 @@ private fun MantraCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 FilledTonalIconButton(
                     onClick = onTogglePlay,
-                    enabled = ttsReady,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = if (isPlaying) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+                        containerColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
                     ),
                     modifier = Modifier
                         .size(48.dp)
                         .testTag("play_mantra_${mantra.id}")
                 ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                        contentDescription = if (isPlaying) "Stop ${mantra.title}" else "Play ${mantra.title}"
-                    )
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause ${mantra.title}" else "Play ${mantra.title}"
+                        )
+                    }
                 }
 
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer,
@@ -575,7 +629,7 @@ private fun MantraCard(
                             )
                         }
                         Text(
-                            text = mantra.bestTime,
+                            text = "${mantra.durationLabel} • ${mantra.bestTime}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -585,6 +639,39 @@ private fun MantraCard(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = mantra.scriptureSource,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        if (isCachedOffline) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "Saved offline",
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (isActive) {
+                    FilledTonalIconButton(
+                        onClick = onStop,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("stop_mantra_${mantra.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Stop,
+                            contentDescription = "Stop ${mantra.title}",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
 
                 Icon(
@@ -601,14 +688,23 @@ private fun MantraCard(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = mantra.sanskritVerse,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontStyle = FontStyle.Italic,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(12.dp)
-                        )
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = mantra.devanagariVerse,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = mantra.sanskritVerse,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontStyle = FontStyle.Italic,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     Text(
                         text = "Meaning: ${mantra.englishMeaning}",
@@ -620,6 +716,11 @@ private fun MantraCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text(
+                        text = mantra.reciterAttribution,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                    )
                 }
             }
         }
@@ -629,12 +730,17 @@ private fun MantraCard(
 @Composable
 private fun EyesClosedMantraDialog(
     mantra: GarbhaMantra,
-    isChanting: Boolean,
+    status: MantraPlayerStatus,
     currentChantCount: Int,
     repeatTarget: Int,
+    positionMs: Int,
+    durationMs: Int,
     onTogglePlay: () -> Unit,
+    onStopAndDismiss: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val isPlaying = status == MantraPlayerStatus.PLAYING
+    val isLoading = status == MantraPlayerStatus.LOADING
     val infiniteTransition = rememberInfiniteTransition(label = "mantra_glow")
     val pulse by infiniteTransition.animateFloat(
         initialValue = 0.72f,
@@ -667,17 +773,17 @@ private fun EyesClosedMantraDialog(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
                 modifier = Modifier.widthIn(max = 460.dp)
             ) {
                 Text(
-                    text = "EYES-CLOSED MANTRA SANCTUARY",
+                    text = "EYES-CLOSED VEDIC SANCTUARY",
                     style = MaterialTheme.typography.labelMedium,
                     color = GoldenDiya.copy(alpha = 0.75f)
                 )
 
                 Box(
-                    modifier = Modifier.size(190.dp),
+                    modifier = Modifier.size(195.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -702,33 +808,58 @@ private fun EyesClosedMantraDialog(
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                color = GoldenDiya,
+                                modifier = Modifier.size(30.dp),
+                                strokeWidth = 2.5.dp
+                            )
+                        } else {
+                            Text(
+                                text = when (status) {
+                                    MantraPlayerStatus.PLAYING -> {
+                                        if (repeatTarget == 0) "Chant $currentChantCount" else "$currentChantCount / $repeatTarget"
+                                    }
+                                    MantraPlayerStatus.PAUSED -> "Paused"
+                                    else -> "Ready"
+                                },
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color(0xFFFFF4E2)
+                            )
+                        }
                         Text(
-                            text = if (isChanting) {
-                                if (repeatTarget == 0) "Chant $currentChantCount" else "$currentChantCount / $repeatTarget"
+                            text = if (durationMs > 0) {
+                                "${formatAudioMillis(positionMs)} / ${formatAudioMillis(durationMs)}"
                             } else {
-                                "Paused"
+                                mantra.durationLabel
                             },
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color(0xFFFFF4E2)
-                        )
-                        Text(
-                            text = mantra.pairedSound.label,
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFE6C9A6)
                         )
                     }
                 }
 
-                Text(
-                    text = mantra.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Color(0xFFFFF4E2),
-                    textAlign = TextAlign.Center
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = mantra.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color(0xFFFFF4E2),
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = mantra.devanagariVerse,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFF3DEC7),
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 Text(
-                    text = "Close your eyes, place a gentle hand on your belly, and breathe slowly with the sound.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "Close your eyes, place a gentle hand on your belly, and breathe slowly with the Vedic recitation.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFD5BEAA),
                     textAlign = TextAlign.Center
                 )
@@ -745,21 +876,30 @@ private fun EyesClosedMantraDialog(
                             .height(50.dp)
                             .testTag("dim_mantra_toggle_button")
                     ) {
-                        Icon(if (isChanting) Icons.Filled.Stop else Icons.Filled.PlayArrow, contentDescription = null)
+                        Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isChanting) "Stop Chanting" else "Resume Chanting")
+                        Text(if (isPlaying) "Pause" else "Play Chant")
                     }
                     OutlinedButton(
-                        onClick = onDismiss,
+                        onClick = onStopAndDismiss,
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
                             .height(50.dp)
                             .testTag("dim_mantra_exit_button")
                     ) {
-                        Text("Return", color = Color(0xFFF3DEC7))
+                        Icon(Icons.Filled.Stop, contentDescription = null, tint = Color(0xFFF3DEC7))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Stop & Exit", color = Color(0xFFF3DEC7))
                     }
                 }
             }
         }
     }
+}
+
+private fun formatAudioMillis(ms: Int): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    val mins = totalSec / 60
+    val secs = totalSec % 60
+    return "$mins:${secs.toString().padStart(2, '0')}"
 }

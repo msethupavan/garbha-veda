@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,6 +89,7 @@ import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.configureTtsLanguage
 import com.example.wellness.CalmSoundEngine
+import com.example.wellness.MantraAudioPlayer
 import com.example.wellness.WarmHapticEngine
 
 enum class WisdomTab { MANTRAS_AUDIO, DHARMA_STORIES, WEEK_TRIVIA }
@@ -98,6 +102,7 @@ fun WisdomScreen(
     onSelectTab: (WisdomTab) -> Unit,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
+    mantraPlayer: MantraAudioPlayer,
     onTriviaCorrect: () -> Unit,
     onStoryCompleted: () -> Unit
 ) {
@@ -153,6 +158,7 @@ fun WisdomScreen(
                     journey = journey,
                     haptics = haptics,
                     soundEngine = soundEngine,
+                    mantraPlayer = mantraPlayer,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -250,6 +256,10 @@ fun WisdomScreen(
             story = story,
             profile = profile,
             haptics = haptics,
+            onStopOtherAudio = {
+                mantraPlayer.stop()
+                soundEngine.stopAmbient()
+            },
             onMarkCompleted = {
                 haptics.lotusShimmer(profile.warmHapticsEnabled)
                 soundEngine.playRagaNote(5, profile.calmSoundEnabled)
@@ -325,12 +335,14 @@ private fun DharmaStoryReaderDialog(
     story: DharmaStory,
     profile: UserProfile,
     haptics: WarmHapticEngine,
+    onStopOtherAudio: () -> Unit,
     onMarkCompleted: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val appLanguage = LocalAppLanguage.current
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var isSpeaking by remember { mutableStateOf(false) }
     var ttsReady by remember { mutableStateOf(false) }
 
@@ -341,6 +353,23 @@ private fun DharmaStoryReaderDialog(
                 configureTtsLanguage(engine, appLanguage)
                 engine?.setSpeechRate(0.82f)
                 engine?.setPitch(0.95f)
+                engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        mainHandler.post { isSpeaking = true }
+                    }
+
+                    override fun onDone(utteranceId: String?) {
+                        mainHandler.post { isSpeaking = false }
+                    }
+
+                    override fun onError(utteranceId: String?) {
+                        mainHandler.post { isSpeaking = false }
+                    }
+
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                        mainHandler.post { isSpeaking = false }
+                    }
+                })
                 ttsReady = true
             }
         }
@@ -355,6 +384,8 @@ private fun DharmaStoryReaderDialog(
 
     DisposableEffect(Unit) {
         onDispose {
+            isSpeaking = false
+            mainHandler.removeCallbacksAndMessages(null)
             try {
                 tts.stop()
                 tts.shutdown()
@@ -365,6 +396,7 @@ private fun DharmaStoryReaderDialog(
 
     Dialog(
         onDismissRequest = {
+            isSpeaking = false
             tts.stop()
             onDismiss()
         },
@@ -446,6 +478,7 @@ private fun DharmaStoryReaderDialog(
                                 tts.stop()
                                 isSpeaking = false
                             } else if (ttsReady) {
+                                onStopOtherAudio()
                                 val fullScript = buildString {
                                     append(story.title).append(". ")
                                     story.paragraphs.forEach { append(it).append(" ") }

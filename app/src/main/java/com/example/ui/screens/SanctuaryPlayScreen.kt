@@ -51,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,8 +86,10 @@ import com.example.ui.theme.DeepIndigoSky
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.LotusPink
 import com.example.ui.viewmodel.SanctuaryTimerState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -165,11 +168,12 @@ fun SanctuaryPlayScreen(
 
             if (mode == PlaySanctuaryMode.EYES_REST) {
                 item {
+                    val activeSound by soundEngine.activeAmbientSound.collectAsStateWithLifecycle()
                     EyesRestSanctuarySection(
                         profile = profile,
                         journey = journey,
                         todayLog = todayLog,
-                        timerState = timerState,
+                        timerState = timerState.copy(activeSound = activeSound),
                         haptics = haptics,
                         onSelectMinutes = onSelectMinutes,
                         onStartSanctuary = onStartSanctuary,
@@ -582,6 +586,12 @@ private fun LotusBreathSyncGame(
         }
     }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            soundEngine.stopRagaNote()
+        }
+    }
+
     Card(
         shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
@@ -649,7 +659,14 @@ private fun LotusBreathSyncGame(
             }
 
             Button(
-                onClick = { active = !active },
+                onClick = {
+                    val nextActive = !active
+                    active = nextActive
+                    if (!nextActive) {
+                        soundEngine.stopRagaNote()
+                        phaseText = "Paused — Tap Start to continue calm breathing"
+                    }
+                },
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -677,8 +694,19 @@ private fun VedicMandalaRagaGame(
     var harmonyLevel by remember { mutableIntStateOf(1) }
     var statusText by remember { mutableStateOf("Tap 'Play Melody' then echo the glowing lotus petals.") }
 
+    var demoJob by remember { mutableStateOf<Job?>(null) }
+
+    fun stopPattern() {
+        demoJob?.cancel()
+        demoJob = null
+        highlightedPetal = -1
+        isDemoPlaying = false
+        soundEngine.stopRagaNote()
+    }
+
     fun playPattern(pattern: List<Int>) {
-        scope.launch {
+        stopPattern()
+        demoJob = scope.launch {
             isDemoPlaying = true
             userStep = 0
             statusText = "Listen & watch the gentle raga petals..."
@@ -693,6 +721,12 @@ private fun VedicMandalaRagaGame(
             }
             isDemoPlaying = false
             statusText = "Your turn — gently tap the petals in harmony."
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            stopPattern()
         }
     }
 
@@ -825,14 +859,20 @@ private fun VedicMandalaRagaGame(
             }
 
             FilledTonalButton(
-                onClick = { playPattern(sequence) },
-                enabled = !isDemoPlaying,
+                onClick = {
+                    if (isDemoPlaying) {
+                        stopPattern()
+                        statusText = "Melody paused — tap 'Play Gentle Raga Melody' anytime."
+                    } else {
+                        playPattern(sequence)
+                    }
+                },
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("play_mandala_melody_button")
             ) {
-                Text("Play Gentle Raga Melody")
+                Text(if (isDemoPlaying) "Stop Melody" else "Play Gentle Raga Melody")
             }
         }
     }

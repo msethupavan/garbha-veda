@@ -113,6 +113,8 @@ import com.example.ui.viewmodel.SanctuaryTimerState
 import com.example.ui.viewmodel.UiState
 import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
+import com.example.wellness.MantraAudioPlayer
+import com.example.wellness.MantraPlayerStatus
 import com.example.wellness.WarmHapticEngine
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -506,11 +508,45 @@ private fun SanctuaryScaffoldShell(
     val strings = LocalAppStrings.current
     val haptics = remember(context) { WarmHapticEngine(context) }
     val soundEngine = remember { CalmSoundEngine() }
+    val mantraPlayer = remember(context) {
+        MantraAudioPlayer(
+            context = context,
+            onAllRepetitionsComplete = {
+                haptics.lotusShimmer(true)
+                soundEngine.stopAmbient()
+            }
+        )
+    }
+    val activeAmbientSound by soundEngine.activeAmbientSound.collectAsStateWithLifecycle()
+    val mantraPlaybackState by mantraPlayer.state.collectAsStateWithLifecycle()
+    val anyAudioPlaying = activeAmbientSound != null ||
+        mantraPlaybackState.status == MantraPlayerStatus.PLAYING ||
+        mantraPlaybackState.status == MantraPlayerStatus.LOADING
+
     val todayKey = todayDateKey()
     val todayLog = remember(healthLogs, todayKey) { healthLogs.firstOrNull { it.dateKey == todayKey } }
 
+    // Keep ViewModel timerState.activeSound 100% synced with actual CalmSoundEngine state
+    LaunchedEffect(activeAmbientSound) {
+        if (timerState.activeSound != activeAmbientSound) {
+            onSetActiveSound(activeAmbientSound)
+        }
+    }
+
+    // Automatically stop ambient sound when Eyes-Rest timer finishes naturally
+    var wasTimerRunning by remember { mutableStateOf(false) }
+    LaunchedEffect(timerState.running) {
+        if (wasTimerRunning && !timerState.running) {
+            soundEngine.stopAmbient()
+        }
+        wasTimerRunning = timerState.running
+    }
+
     DisposableEffect(Unit) {
-        onDispose { soundEngine.release() }
+        onDispose {
+            mantraPlayer.release()
+            soundEngine.release()
+        }
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -531,7 +567,7 @@ private fun SanctuaryScaffoldShell(
     }
 
     fun toggleAmbientSound(cue: CalmSoundCue) {
-        if (timerState.activeSound == cue) {
+        if (soundEngine.activeSound() == cue) {
             soundEngine.stopAmbient()
             onSetActiveSound(null)
         } else {
@@ -540,8 +576,14 @@ private fun SanctuaryScaffoldShell(
         }
     }
 
+    fun stopAllAppAudio() {
+        mantraPlayer.stop()
+        soundEngine.stopAll()
+        onSetActiveSound(null)
+    }
+
     fun cleanupAndLeave() {
-        soundEngine.stopAmbient()
+        stopAllAppAudio()
         onStopSanctuary()
         onSignOutOrExitGuest()
     }
@@ -598,9 +640,8 @@ private fun SanctuaryScaffoldShell(
                                 IconButton(
                                     onClick = {
                                         haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                        if (timerState.activeSound != null) {
-                                            soundEngine.stopAmbient()
-                                            onSetActiveSound(null)
+                                        if (anyAudioPlaying) {
+                                            stopAllAppAudio()
                                         } else {
                                             toggleAmbientSound(CalmSoundCue.CHIMES)
                                         }
@@ -608,9 +649,9 @@ private fun SanctuaryScaffoldShell(
                                     modifier = Modifier.testTag("quick_sound_toggle")
                                 ) {
                                     Icon(
-                                        imageVector = if (timerState.activeSound != null) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                                        contentDescription = "Toggle calming ambient sound",
-                                        tint = if (timerState.activeSound != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        imageVector = if (anyAudioPlaying) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                                        contentDescription = if (anyAudioPlaying) "Stop all playing audio" else "Start calming ambient sound",
+                                        tint = if (anyAudioPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             },
@@ -731,7 +772,7 @@ private fun SanctuaryScaffoldShell(
                                 soundEngine = soundEngine,
                                 onSelectMinutes = onSelectMinutes,
                                 onStartSanctuary = { openOverlay ->
-                                    if (timerState.activeSound == null && profile.calmSoundEnabled) {
+                                    if (soundEngine.activeSound() == null && profile.calmSoundEnabled) {
                                         toggleAmbientSound(CalmSoundCue.RAIN)
                                     }
                                     onStartSanctuary(openOverlay) {
@@ -754,6 +795,7 @@ private fun SanctuaryScaffoldShell(
                                 onSelectTab = { selectedWisdomTab = it },
                                 haptics = haptics,
                                 soundEngine = soundEngine,
+                                mantraPlayer = mantraPlayer,
                                 onTriviaCorrect = onTriviaCorrect,
                                 onStoryCompleted = onStoryCompleted
                             )
@@ -826,8 +868,7 @@ private fun SanctuaryScaffoldShell(
                 isGuestMode = isGuestMode,
                 onUpdateCalmPreferences = { sound, pulses, goal ->
                     if (!sound) {
-                        soundEngine.stopAmbient()
-                        onSetActiveSound(null)
+                        stopAllAppAudio()
                     }
                     onUpdateCalmPreferences(sound, pulses, goal)
                 },
