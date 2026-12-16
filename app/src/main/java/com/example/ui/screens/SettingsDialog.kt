@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +57,9 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.data.model.dueDateEpochDayFromPregnancyAge
 import com.example.data.model.formatEpochDay
+import com.example.i18n.AppLanguage
+import com.example.i18n.LocalAppLanguage
+import com.example.i18n.LocalAppStrings
 import kotlin.math.roundToInt
 
 @Composable
@@ -65,12 +69,15 @@ fun CalmSettingsDialog(
     isGuestMode: Boolean = false,
     onUpdateCalmPreferences: (Boolean, Boolean, Long) -> Unit,
     onUpdateJourneyInfo: (String, Long) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onResetGuestData: (() -> Unit)? = null,
     onShowMessage: (String) -> Unit = {},
     onSignOut: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val currentLanguage = LocalAppLanguage.current
     val privacyUrl = stringResource(R.string.privacy_policy_url)
     val supportEmail = stringResource(R.string.support_email)
 
@@ -90,7 +97,7 @@ fun CalmSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sanctuary Settings", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(strings.settingsTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -106,10 +113,50 @@ fun CalmSettingsDialog(
                     color = MaterialTheme.colorScheme.primary
                 )
 
+                // App Language & Indian Voice Picker
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Translate,
+                                contentDescription = strings.appLanguage,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(strings.appLanguage, style = MaterialTheme.typography.titleSmall)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AppLanguage.entries.forEach { lang ->
+                                FilterChip(
+                                    selected = currentLanguage == lang,
+                                    onClick = { onSelectLanguage(lang) },
+                                    label = { Text(lang.nativeName) },
+                                    modifier = Modifier.testTag("settings_lang_${lang.code}")
+                                )
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = babyNickname,
                     onValueChange = { babyNickname = it.take(40) },
-                    label = { Text("Baby's Nickname") },
+                    label = { Text(strings.babyNicknameLabel) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -130,7 +177,7 @@ fun CalmSettingsDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Baby's Age", style = MaterialTheme.typography.titleSmall)
+                            Text(strings.babyAgeLabel, style = MaterialTheme.typography.titleSmall)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -185,7 +232,7 @@ fun CalmSettingsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Nature Soundscapes & Chimes", style = MaterialTheme.typography.titleSmall)
+                        Text(strings.natureSoundsLabel, style = MaterialTheme.typography.titleSmall)
                         Text("Offline rain, river, breeze & tanpura tones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = calmSound, onCheckedChange = { calmSound = it })
@@ -197,7 +244,7 @@ fun CalmSettingsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Gentle Vibration Pulses", style = MaterialTheme.typography.titleSmall)
+                        Text(strings.gentlePulsesLabel, style = MaterialTheme.typography.titleSmall)
                         Text("Soft heartbeat & breathing rhythm instead of sharp buzzes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = gentlePulses, onCheckedChange = { gentlePulses = it })
@@ -205,7 +252,7 @@ fun CalmSettingsDialog(
 
                 Column {
                     Text(
-                        text = "Daily Screen-Free Goal: ${goalMins.roundToInt()} min",
+                        text = "${strings.dailyScreenFreeGoal}: ${goalMins.roundToInt()} min",
                         style = MaterialTheme.typography.titleSmall
                     )
                     Slider(
@@ -220,7 +267,7 @@ fun CalmSettingsDialog(
 
                 // Wellness Transparency, Privacy & Data Controls
                 Text(
-                    text = "Privacy, Wellness & Account",
+                    text = strings.privacyWellnessSection,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -246,7 +293,7 @@ fun CalmSettingsDialog(
                     ) {
                         Icon(Icons.Filled.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Privacy", maxLines = 1)
+                        Text(strings.privacyButton, maxLines = 1)
                     }
 
                     OutlinedButton(
@@ -258,7 +305,7 @@ fun CalmSettingsDialog(
                     ) {
                         Icon(Icons.Filled.HealthAndSafety, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Medical Info", maxLines = 1)
+                        Text(strings.medicalInfoButton, maxLines = 1)
                     }
                 }
 
@@ -276,7 +323,7 @@ fun CalmSettingsDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Clear Local Guest Data", color = MaterialTheme.colorScheme.error)
+                        Text(strings.clearGuestData, color = MaterialTheme.colorScheme.error)
                     }
                 } else if (!isGuestMode) {
                     TextButton(
@@ -305,7 +352,7 @@ fun CalmSettingsDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Request Data / Account Deletion", color = MaterialTheme.colorScheme.error)
+                        Text(strings.requestAccountDeletion, color = MaterialTheme.colorScheme.error)
                     }
                 }
 
@@ -317,7 +364,7 @@ fun CalmSettingsDialog(
                         .testTag("settings_sign_out_button")
                 ) {
                     Text(
-                        text = if (isGuestMode) "Sign in with Google / Exit Guest" else "Sign Out",
+                        text = if (isGuestMode) strings.signInOrExitGuest else strings.signOut,
                         color = if (isGuestMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     )
                 }
@@ -343,11 +390,11 @@ fun CalmSettingsDialog(
                 },
                 modifier = Modifier.testTag("save_settings_button")
             ) {
-                Text("Save")
+                Text(strings.save)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(strings.close) }
         }
     )
 

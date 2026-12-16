@@ -92,6 +92,7 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.UserProfile
 import com.example.data.model.formatEpochDay
+import com.example.i18n.LocalAppStrings
 import com.example.ui.theme.CalmWaterTeal
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.LotusPink
@@ -126,6 +127,7 @@ fun JourneyHomeScreen(
     onSignInToSync: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val actualWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyWeek() }
     val actualDaysIntoWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyDaysIntoWeek() }
     var inspectedWeek by remember(actualWeek) { mutableIntStateOf(actualWeek) }
@@ -201,7 +203,7 @@ fun JourneyHomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Today's Shared Care",
+                        text = strings.todaysSharedCare,
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground
                     )
@@ -218,7 +220,7 @@ fun JourneyHomeScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("History")
+                        Text(strings.history)
                     }
                 }
             }
@@ -244,12 +246,12 @@ fun JourneyHomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(Icons.Filled.WaterDrop, contentDescription = null, tint = CalmWaterTeal, modifier = Modifier.size(18.dp))
-                                Text("Hydration", style = MaterialTheme.typography.titleSmall)
+                                Text(strings.hydration, style = MaterialTheme.typography.titleSmall)
                             }
                             CircularMetricRing(
                                 progress = (waterCount / 8f).coerceIn(0f, 1f),
                                 valueText = "$waterCount/8",
-                                subText = "glasses",
+                                subText = strings.glasses,
                                 ringColor = CalmWaterTeal
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -296,12 +298,12 @@ fun JourneyHomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(Icons.Filled.Favorite, contentDescription = null, tint = LotusPink, modifier = Modifier.size(18.dp))
-                                Text("Baby Kicks", style = MaterialTheme.typography.titleSmall)
+                                Text(strings.babyKicks, style = MaterialTheme.typography.titleSmall)
                             }
                             CircularMetricRing(
                                 progress = (kickCount / 10f).coerceIn(0f, 1f),
                                 valueText = "$kickCount",
-                                subText = "felt today",
+                                subText = strings.feltToday,
                                 ringColor = LotusPink
                             )
                             Button(
@@ -316,7 +318,7 @@ fun JourneyHomeScreen(
                                     .height(40.dp)
                                     .testTag("record_kick_button")
                             ) {
-                                Text("Feel a Kick", style = MaterialTheme.typography.labelLarge)
+                                Text(strings.feelAKick, style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -359,7 +361,7 @@ fun JourneyHomeScreen(
                                 contentDescription = "Daily tablets schedule",
                                 tint = MaterialTheme.colorScheme.secondary
                             )
-                            Text("Daily Tablets", style = MaterialTheme.typography.titleSmall)
+                            Text(strings.dailyTablets, style = MaterialTheme.typography.titleSmall)
                             Text(
                                 text = when {
                                     tablets.isEmpty() -> "Tap to note timings"
@@ -394,7 +396,7 @@ fun JourneyHomeScreen(
                                 contentDescription = "Vitals and rest",
                                 tint = MaterialTheme.colorScheme.primary
                             )
-                            Text("Rest & Vitals", style = MaterialTheme.typography.titleSmall)
+                            Text(strings.restAndVitals, style = MaterialTheme.typography.titleSmall)
                             val bpText = todayLog?.bloodPressure?.let { " • BP $it" } ?: ""
                             Text(
                                 text = "${sleepHours}h sleep$bpText",
@@ -443,7 +445,7 @@ fun JourneyHomeScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Eyes-Rest Screen-Free Shield",
+                                text = strings.eyesRestShield,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer
                             )
@@ -490,7 +492,7 @@ fun JourneyHomeScreen(
                                 contentDescription = "Mantras and audio",
                                 tint = MaterialTheme.colorScheme.primary
                             )
-                            Text("Mantras & Audio", style = MaterialTheme.typography.titleSmall)
+                            Text(strings.mantrasAndAudio, style = MaterialTheme.typography.titleSmall)
                             Text(
                                 text = "Chant & listen eyes-closed",
                                 style = MaterialTheme.typography.bodySmall,
@@ -520,7 +522,7 @@ fun JourneyHomeScreen(
                                 contentDescription = "Husband checklist",
                                 tint = MaterialTheme.colorScheme.secondary
                             )
-                            Text("Pita's Checklist", style = MaterialTheme.typography.titleSmall)
+                            Text(strings.pitasChecklist, style = MaterialTheme.typography.titleSmall)
                             Text(
                                 text = if (partnerTasks.isEmpty()) "Hospital bag & care" else "$doneTasks/${partnerTasks.size} ready together",
                                 style = MaterialTheme.typography.bodySmall,
@@ -572,7 +574,7 @@ fun JourneyHomeScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Trimester $currentTrimester • Ayurvedic Diet",
+                                text = "${strings.trimesterPrefix} $currentTrimester • ${strings.ayurvedicDiet}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -607,7 +609,7 @@ fun JourneyHomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Filled.Spa, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("How is Maa feeling today?", style = MaterialTheme.typography.titleMedium)
+                            Text(strings.howIsMaaFeeling, style = MaterialTheme.typography.titleMedium)
                         }
                         Row(
                             modifier = Modifier
@@ -699,6 +701,7 @@ private fun HeroJourneyCard(
     isGuestMode: Boolean,
     onPartnerClick: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val trimester = journey.trimester(actualWeek)
     val daysLeft = journey.daysUntilDue()
     val partnerSummary = when {
@@ -707,9 +710,9 @@ private fun HeroJourneyCard(
         else -> "Invite Partner • ${journey.inviteCode}"
     }
     val ageTitle = if (actualDaysIntoWeek > 0) {
-        "Week $actualWeek, Day $actualDaysIntoWeek"
+        "${strings.weekPrefix} $actualWeek, Day $actualDaysIntoWeek"
     } else {
-        "Week $actualWeek • Trimester $trimester"
+        "${strings.weekPrefix} $actualWeek • ${strings.trimesterPrefix} $trimester"
     }
 
     Box(
@@ -780,7 +783,7 @@ private fun HeroJourneyCard(
                 color = Color(0xFFFFFBF5)
             )
             Text(
-                text = "${journey.babyNickname} • Trimester $trimester • $daysLeft days to ${formatEpochDay(journey.dueDateEpochDay)}",
+                text = "${journey.babyNickname} • ${strings.trimesterPrefix} $trimester • $daysLeft days to ${formatEpochDay(journey.dueDateEpochDay)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFFDE6CC)
             )
@@ -793,6 +796,7 @@ private fun PartnerBlessingCard(
     journey: PregnancyJourney,
     onSendBlessingClick: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
@@ -836,7 +840,7 @@ private fun PartnerBlessingCard(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 modifier = Modifier.testTag("send_blessing_button")
             ) {
-                Text("Send", style = MaterialTheme.typography.labelLarge)
+                Text(strings.send, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

@@ -79,6 +79,7 @@ import com.example.data.model.CalmSoundCue
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
+import com.example.i18n.LocalAppStrings
 import com.example.ui.theme.CalmWaterTeal
 import com.example.ui.theme.DeepIndigoSky
 import com.example.ui.theme.GoldenDiya
@@ -117,6 +118,7 @@ fun SanctuaryPlayScreen(
     onToggleBreathHaptics: (Boolean) -> Unit,
     onLogCalmMinutes: (Int) -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var mode by remember { mutableStateOf(PlaySanctuaryMode.EYES_REST) }
     var selectedGame by remember { mutableStateOf(BondingGameType.LOTUS_BREATH) }
 
@@ -140,7 +142,7 @@ fun SanctuaryPlayScreen(
                             haptics.softBlossomTap(profile.warmHapticsEnabled)
                             mode = PlaySanctuaryMode.EYES_REST
                         },
-                        label = { Text("Eyes-Rest & Sounds") },
+                        label = { Text(strings.eyesRestAndSounds) },
                         leadingIcon = { Icon(Icons.Filled.NightsStay, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier
                             .weight(1f)
@@ -152,7 +154,7 @@ fun SanctuaryPlayScreen(
                             haptics.softBlossomTap(profile.warmHapticsEnabled)
                             mode = PlaySanctuaryMode.BABY_GAMES
                         },
-                        label = { Text("Baby Games") },
+                        label = { Text(strings.babyGames) },
                         leadingIcon = { Icon(Icons.Filled.Spa, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier
                             .weight(1f)

@@ -55,6 +55,7 @@ import com.example.data.model.MilestoneNote
 import com.example.data.model.ParentRole
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
+import com.example.i18n.LocalAppStrings
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
@@ -68,6 +69,7 @@ fun MilestonesScreen(
     onAddMilestone: (String, String, Int, MilestoneCategory) -> Unit,
     onDeleteMilestone: (String) -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var selectedFilter by remember { mutableStateOf<MilestoneCategory?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -88,7 +90,7 @@ fun MilestonesScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Milestone Notes & Letters",
+                        text = strings.milestoneNotesTitle,
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
@@ -151,9 +153,9 @@ fun MilestonesScreen(
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            Text("Begin Baby's Memory Book", style = MaterialTheme.typography.titleMedium)
+                            Text(strings.beginMemoryBook, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "Write a Week ${journey.currentPregnancyWeek()} milestone note, first kick memory, or blessing letter to read together later.",
+                                text = "Write a ${strings.weekPrefix} ${journey.currentPregnancyWeek()} milestone note, first kick memory, or blessing letter to read together later.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -161,7 +163,7 @@ fun MilestonesScreen(
                                 onClick = { showAddDialog = true },
                                 shape = RoundedCornerShape(16.dp)
                             ) {
-                                Text("Write First Milestone")
+                                Text(strings.writeFirstMilestone)
                             }
                         }
                     }

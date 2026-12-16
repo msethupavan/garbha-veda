@@ -58,6 +58,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,11 +83,13 @@ import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.GarbhaMantra
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
+import com.example.i18n.LocalAppLanguage
+import com.example.i18n.LocalAppStrings
+import com.example.i18n.configureTtsLanguage
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.NightTempleBg
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
-import java.util.Locale
 
 private val REPEAT_OPTIONS = listOf(3 to "3x", 5 to "5x", 11 to "11x", 0 to "Loop")
 
@@ -99,6 +102,8 @@ fun MantrasAudioScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val appLanguage = LocalAppLanguage.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     var ttsReady by remember { mutableStateOf(false) }
@@ -175,11 +180,7 @@ fun MantrasAudioScreen(
         var engine: TextToSpeech? = null
         engine = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val indianEnglish = Locale("en", "IN")
-                val res = engine?.setLanguage(indianEnglish)
-                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    engine?.language = Locale.US
-                }
+                configureTtsLanguage(engine, appLanguage)
                 engine?.setSpeechRate(0.68f)
                 engine?.setPitch(0.92f)
                 engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -205,6 +206,12 @@ fun MantrasAudioScreen(
         }
         stateHolder.tts = engine
         engine
+    }
+
+    LaunchedEffect(appLanguage, ttsReady) {
+        if (ttsReady) {
+            configureTtsLanguage(tts, appLanguage)
+        }
     }
 
     DisposableEffect(Unit) {
@@ -271,7 +278,7 @@ fun MantrasAudioScreen(
                                 }
                                 Column {
                                     Text(
-                                        text = if (isChanting) "Chanting Now" else "Garbha Sanskar Mantras",
+                                        text = if (isChanting) strings.chantingNow else strings.garbhaMantras,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -399,7 +406,7 @@ fun MantrasAudioScreen(
                         ) {
                             Icon(Icons.Filled.Bedtime, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Listen in Eyes-Closed Dim Mode")
+                            Text(strings.listenEyesClosedDimMode)
                         }
                     }
                 }
@@ -421,7 +428,7 @@ fun MantrasAudioScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                            Text("Pure Ambient Audio (Offline)", style = MaterialTheme.typography.titleSmall)
+                            Text(strings.pureAmbientAudio, style = MaterialTheme.typography.titleSmall)
                         }
                         Row(
                             modifier = Modifier

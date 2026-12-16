@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,9 +82,11 @@ import com.example.data.model.PregnancyTriviaQuestion
 import com.example.data.model.UserProfile
 import com.example.data.model.currentUtcEpochDay
 import com.example.data.model.todayDateKey
+import com.example.i18n.LocalAppLanguage
+import com.example.i18n.LocalAppStrings
+import com.example.i18n.configureTtsLanguage
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
-import java.util.Locale
 
 enum class WisdomTab { MANTRAS_AUDIO, DHARMA_STORIES, WEEK_TRIVIA }
 
@@ -98,6 +101,7 @@ fun WisdomScreen(
     onTriviaCorrect: () -> Unit,
     onStoryCompleted: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var readingStory by remember { mutableStateOf<DharmaStory?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -116,7 +120,7 @@ fun WisdomScreen(
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                     onSelectTab(WisdomTab.MANTRAS_AUDIO)
                 },
-                label = { Text("Mantras & Audio") },
+                label = { Text(strings.tabMantrasAudio) },
                 leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_mantras_audio")
             )
@@ -126,7 +130,7 @@ fun WisdomScreen(
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                     onSelectTab(WisdomTab.DHARMA_STORIES)
                 },
-                label = { Text("Stories") },
+                label = { Text(strings.tabStories) },
                 leadingIcon = { Icon(Icons.Filled.AutoStories, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_dharma_stories")
             )
@@ -136,7 +140,7 @@ fun WisdomScreen(
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                     onSelectTab(WisdomTab.WEEK_TRIVIA)
                 },
-                label = { Text("Growth Trivia") },
+                label = { Text(strings.tabTrivia) },
                 leadingIcon = { Icon(Icons.Filled.Psychology, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_growth_trivia")
             )
@@ -325,6 +329,8 @@ private fun DharmaStoryReaderDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val appLanguage = LocalAppLanguage.current
     var isSpeaking by remember { mutableStateOf(false) }
     var ttsReady by remember { mutableStateOf(false) }
 
@@ -332,13 +338,19 @@ private fun DharmaStoryReaderDialog(
         var engine: TextToSpeech? = null
         engine = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                engine?.language = Locale.US
+                configureTtsLanguage(engine, appLanguage)
                 engine?.setSpeechRate(0.82f)
                 engine?.setPitch(0.95f)
                 ttsReady = true
             }
         }
         engine
+    }
+
+    LaunchedEffect(appLanguage, ttsReady) {
+        if (ttsReady) {
+            configureTtsLanguage(tts, appLanguage)
+        }
     }
 
     DisposableEffect(Unit) {
@@ -453,7 +465,7 @@ private fun DharmaStoryReaderDialog(
                             contentDescription = null
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isSpeaking) "Stop Calm Voice" else "Listen Eyes-Closed (Calm Narration)")
+                        Text(if (isSpeaking) strings.stopCalmVoice else strings.listenEyesClosed)
                     }
 
                     story.paragraphs.forEach { para ->
@@ -502,7 +514,7 @@ private fun DharmaStoryReaderDialog(
                 ) {
                     Icon(Icons.Filled.CheckCircle, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Bless & Share Story Complete")
+                    Text(strings.markStoryComplete)
                 }
             }
         }
@@ -518,6 +530,7 @@ private fun WeekByWeekTriviaSection(
     onTriviaCorrect: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val currentTrimester = journey.trimester()
     val todayKey = remember { todayDateKey() }
     val daySeed = remember { currentUtcEpochDay() }
@@ -592,7 +605,7 @@ private fun WeekByWeekTriviaSection(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Daily Pregnancy Trivia", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.dailyPregnancyTrivia, style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = if (setOffset == 0) {
                             "Today's 5-question set • $poolSize essential topics"
@@ -825,9 +838,9 @@ private fun WeekByWeekTriviaSection(
                         ) {
                             Text(
                                 text = if (isLastQuestion) {
-                                    if (setOffset == 0) "Finish Today's Trivia" else "Finish Bonus Set"
+                                    if (setOffset == 0) strings.finishTodaysTrivia else "Finish Bonus Set"
                                 } else {
-                                    "Next Question (${safeIndex + 2}/${dailyQuestions.size})"
+                                    "${strings.nextQuestion} (${safeIndex + 2}/${dailyQuestions.size})"
                                 }
                             )
                         }
@@ -848,7 +861,7 @@ private fun WeekByWeekTriviaSection(
                                 .height(48.dp)
                                 .testTag("skip_trivia_button")
                         ) {
-                            Text(if (isLastQuestion) "Skip & Finish Set" else "Skip Question")
+                            Text(if (isLastQuestion) "Skip & Finish Set" else strings.skipQuestion)
                         }
                     }
                 }
@@ -869,6 +882,7 @@ private fun TriviaCompletionCard(
     onNextBonusSet: () -> Unit,
     onBackToDailySet: (() -> Unit)?
 ) {
+    val strings = LocalAppStrings.current
     val praiseMessage = when {
         correctCount == totalCount -> "Radiant wisdom! You answered every single question right — Maa and Pita are so well prepared."
         correctCount >= (totalCount - 1) -> "Wonderful job today! You've mastered almost every essential takeaway in this set."
@@ -910,7 +924,7 @@ private fun TriviaCompletionCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = if (isDailySet) "Completed for Today!" else "Bonus Set #$bonusNumber Complete!",
+                    text = if (isDailySet) strings.completedForToday else "Bonus Set #$bonusNumber Complete!",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
@@ -1012,7 +1026,7 @@ private fun TriviaCompletionCard(
                 ) {
                     Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isDailySet) "Retry Today's Set" else "Retry This Set")
+                    Text(if (isDailySet) strings.retryTodaysSet else "Retry This Set")
                 }
 
                 FilledTonalButton(
@@ -1025,7 +1039,7 @@ private fun TriviaCompletionCard(
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Practice 5 More Questions")
+                    Text(strings.practiceMoreQuestions)
                 }
 
                 if (onBackToDailySet != null) {

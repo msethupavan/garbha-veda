@@ -77,6 +77,7 @@ import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
 import com.example.data.model.UserProfile
 import com.example.data.model.formatTime12Hour
+import com.example.i18n.LocalAppStrings
 import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
@@ -115,6 +116,7 @@ fun CareScheduleScreen(
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     var showAddReminderDialog by remember { mutableStateOf(false) }
     var showAddAppointmentDialog by remember { mutableStateOf(false) }
 
@@ -144,7 +146,7 @@ fun CareScheduleScreen(
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                     onSelectSection(CareSection.TABLETS)
                 },
-                label = { Text("Tablets (${tablets.size})") },
+                label = { Text("${strings.careTablets} (${tablets.size})") },
                 leadingIcon = { Icon(Icons.Filled.Medication, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_tablets")
             )
@@ -154,7 +156,7 @@ fun CareScheduleScreen(
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                     onSelectSection(CareSection.AYURVEDIC_DIET)
                 },
-                label = { Text("Ayurvedic Diet") },
+                label = { Text(strings.careAyurvedicDiet) },
                 leadingIcon = { Icon(Icons.Filled.RestaurantMenu, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_ayurvedic_diet")
             )
@@ -164,7 +166,7 @@ fun CareScheduleScreen(
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                     onSelectSection(CareSection.PARTNER_LIST)
                 },
-                label = { Text("Pita's List (${partnerTasks.count { it.completed }}/${partnerTasks.size})") },
+                label = { Text("${strings.carePitasList} (${partnerTasks.count { it.completed }}/${partnerTasks.size})") },
                 leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_partner_list")
             )
@@ -174,7 +176,7 @@ fun CareScheduleScreen(
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                     onSelectSection(CareSection.HISTORY)
                 },
-                label = { Text("History (${healthLogs.size})") },
+                label = { Text("${strings.careHistory} (${healthLogs.size})") },
                 leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_history")
             )
@@ -184,7 +186,7 @@ fun CareScheduleScreen(
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                     onSelectSection(CareSection.DAILY_ROUTINES)
                 },
-                label = { Text("Routines (${reminders.size})") },
+                label = { Text("${strings.careRoutines} (${reminders.size})") },
                 leadingIcon = { Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_daily_routines")
             )
@@ -194,7 +196,7 @@ fun CareScheduleScreen(
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                     onSelectSection(CareSection.DOCTOR_VISITS)
                 },
-                label = { Text("Doctor Visits (${appointments.size})") },
+                label = { Text("${strings.careDoctorVisits} (${appointments.size})") },
                 leadingIcon = { Icon(Icons.Filled.LocalHospital, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_doctor_visits")
             )

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,14 +74,20 @@ import com.example.data.local.GuestLocalStore
 import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.dueDateEpochDayFromPregnancyAge
 import com.example.data.model.formatEpochDay
+import com.example.i18n.AppLanguage
+import com.example.i18n.LocalAppLanguage
+import com.example.i18n.LocalAppStrings
 import kotlin.math.roundToInt
 
 @Composable
 fun AuthScreen(
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onAuthSuccess: () -> Unit,
     onContinueAsGuest: (babyNickname: String, dueDateEpochDay: Long) -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val currentLanguage = LocalAppLanguage.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
@@ -158,9 +165,33 @@ fun AuthScreen(
                         color = Color(0xFFFFFBF5)
                     )
                     Text(
-                        text = stringResource(R.string.tagline),
+                        text = strings.tagline,
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFFFDE9D2)
+                    )
+                }
+            }
+
+            // Quick 6-Language Selector Strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Translate,
+                    contentDescription = strings.chooseLanguage,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                AppLanguage.entries.forEach { lang ->
+                    FilterChip(
+                        selected = currentLanguage == lang,
+                        onClick = { onSelectLanguage(lang) },
+                        label = { Text(lang.nativeName) },
+                        modifier = Modifier.testTag("auth_lang_${lang.code}")
                     )
                 }
             }
@@ -264,7 +295,7 @@ fun AuthScreen(
                         Text("Signing in...", style = MaterialTheme.typography.labelLarge)
                     } else {
                         Text(
-                            text = stringResource(R.string.sign_in_with_google),
+                            text = strings.signInWithGoogle,
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
@@ -280,13 +311,13 @@ fun AuthScreen(
                         .testTag("guest_sign_in_button")
                 ) {
                     Text(
-                        text = stringResource(R.string.continue_as_guest),
+                        text = strings.continueAsGuest,
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
 
                 Text(
-                    text = "Guest mode stays private on this device. Sign in with Google anytime to connect husband & wife live.",
+                    text = strings.guestPrivacyNote,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -305,7 +336,7 @@ fun AuthScreen(
                         .testTag("auth_privacy_policy_button")
                 ) {
                     Text(
-                        text = "Privacy Policy & Wellness Info",
+                        text = strings.privacyPolicyInfo,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )

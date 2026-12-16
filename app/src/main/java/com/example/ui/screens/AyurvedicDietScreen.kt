@@ -63,6 +63,7 @@ import com.example.data.model.MonthlyParicharyaNote
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.TrimesterDietPlan
 import com.example.data.model.UserProfile
+import com.example.i18n.LocalAppStrings
 import com.example.wellness.WarmHapticEngine
 
 @Composable
@@ -72,6 +73,7 @@ fun AyurvedicDietScreen(
     haptics: WarmHapticEngine,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     val currentWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyWeek() }
     val currentTrimester = remember(currentWeek) { journey.trimester(currentWeek) }
     val currentMonth = remember(currentWeek) { ((currentWeek - 1) / 4 + 1).coerceIn(1, 9) }
@@ -104,12 +106,12 @@ fun AyurvedicDietScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Ayurvedic Diet & Nutrition",
+                                text = strings.ayurvedicDietHeader,
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "Garbhini Paricharya • Sattvic Indian prenatal nourishment",
+                                text = strings.ayurvedicDietSubheader,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -123,9 +125,9 @@ fun AyurvedicDietScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            1 to "Trimester 1 (Wks 1–13)",
-                            2 to "Trimester 2 (Wks 14–27)",
-                            3 to "Trimester 3 (Wks 28–40)"
+                            1 to "${strings.trimesterPrefix} 1 (Wks 1–13)",
+                            2 to "${strings.trimesterPrefix} 2 (Wks 14–27)",
+                            3 to "${strings.trimesterPrefix} 3 (Wks 28–40)"
                         ).forEach { (tri, label) ->
                             val isCurrent = tri == currentTrimester
                             FilterChip(
@@ -361,6 +363,7 @@ private fun TrimesterDietHeroCard(
     isCurrentTrimester: Boolean,
     currentWeek: Int
 ) {
+    val strings = LocalAppStrings.current
     Card(
         shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(
@@ -397,7 +400,7 @@ private fun TrimesterDietHeroCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = "Week $currentWeek",
+                            text = "${strings.weekPrefix} $currentWeek",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondary,
                             fontWeight = FontWeight.Bold,
@@ -408,7 +411,7 @@ private fun TrimesterDietHeroCard(
             }
 
             Text(
-                text = "Trimester ${plan.trimester}: ${plan.title}",
+                text = "${strings.trimesterPrefix} ${plan.trimester}: ${plan.title}",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )

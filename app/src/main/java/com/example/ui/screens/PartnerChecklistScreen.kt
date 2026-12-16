@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.PartnerCareTask
 import com.example.data.model.PartnerTaskCategory
 import com.example.data.model.UserProfile
+import com.example.i18n.LocalAppStrings
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
@@ -70,6 +71,7 @@ fun PartnerChecklistScreen(
     onDeleteTask: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     var selectedCategory by remember { mutableStateOf<PartnerTaskCategory?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -128,7 +130,7 @@ fun PartnerChecklistScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Pita's Care Checklist",
+                                    text = strings.pitasChecklist,
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )

@@ -48,6 +48,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,6 +91,12 @@ import com.example.data.model.UserProfile
 import com.example.data.model.defaultDueDateEpochDay
 import com.example.data.model.todayDateKey
 import com.example.data.remote.GarbhaRepository
+import com.example.i18n.AppLanguage
+import com.example.i18n.AppStrings
+import com.example.i18n.AppStringsCatalog
+import com.example.i18n.LanguageStore
+import com.example.i18n.LocalAppLanguage
+import com.example.i18n.LocalAppStrings
 import com.example.ui.screens.CalmSettingsDialog
 import com.example.ui.screens.CareScheduleScreen
 import com.example.ui.screens.CareSection
@@ -126,21 +133,36 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class MainTab(
-    val labelRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    HOME(R.string.nav_home, Icons.Filled.Favorite, Icons.Outlined.FavoriteBorder),
-    SANCTUARY(R.string.nav_sanctuary, Icons.Filled.SelfImprovement, Icons.Outlined.SelfImprovement),
-    WISDOM(R.string.nav_wisdom, Icons.Filled.AutoStories, Icons.Outlined.AutoStories),
-    CARE(R.string.nav_care, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    NOTES(R.string.nav_notes, Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder)
+    HOME(Icons.Filled.Favorite, Icons.Outlined.FavoriteBorder),
+    SANCTUARY(Icons.Filled.SelfImprovement, Icons.Outlined.SelfImprovement),
+    WISDOM(Icons.Filled.AutoStories, Icons.Outlined.AutoStories),
+    CARE(Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+    NOTES(Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder);
+
+    fun label(strings: AppStrings): String = when (this) {
+        HOME -> strings.navHome
+        SANCTUARY -> strings.navSanctuary
+        WISDOM -> strings.navWisdom
+        CARE -> strings.navCare
+        NOTES -> strings.navNotes
+    }
 }
 
 @Composable
 fun GarbhaAppRoot() {
     val context = LocalContext.current
     val guestStore = remember(context) { GuestLocalStore(context) }
+
+    var appLanguage by remember { mutableStateOf(LanguageStore.load(context)) }
+    val appStrings = remember(appLanguage) { AppStringsCatalog.forLanguage(appLanguage) }
+
+    fun updateLanguage(language: AppLanguage) {
+        appLanguage = language
+        LanguageStore.save(context, language)
+    }
 
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
     var isGuestMode by remember {
@@ -160,39 +182,47 @@ fun GarbhaAppRoot() {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    val user = currentUser
-    when {
-        user != null -> {
-            key(user.uid) {
-                AuthenticatedSanctuaryShell(
-                    currentUserId = user.uid,
-                    googleDisplayName = user.displayName ?: ""
+    CompositionLocalProvider(
+        LocalAppLanguage provides appLanguage,
+        LocalAppStrings provides appStrings
+    ) {
+        val user = currentUser
+        when {
+            user != null -> {
+                key(user.uid) {
+                    AuthenticatedSanctuaryShell(
+                        currentUserId = user.uid,
+                        googleDisplayName = user.displayName ?: "",
+                        onSelectLanguage = ::updateLanguage
+                    )
+                }
+            }
+            isGuestMode -> {
+                GuestSanctuaryShell(
+                    pendingSetup = pendingGuestSetup,
+                    onConsumePendingSetup = { pendingGuestSetup = null },
+                    onSelectLanguage = ::updateLanguage,
+                    onExitGuestForSignIn = {
+                        guestStore.setGuestSessionActive(false)
+                        isGuestMode = false
+                    }
                 )
             }
-        }
-        isGuestMode -> {
-            GuestSanctuaryShell(
-                pendingSetup = pendingGuestSetup,
-                onConsumePendingSetup = { pendingGuestSetup = null },
-                onExitGuestForSignIn = {
-                    guestStore.setGuestSessionActive(false)
-                    isGuestMode = false
-                }
-            )
-        }
-        else -> {
-            AuthScreen(
-                onAuthSuccess = {
-                    guestStore.setGuestSessionActive(false)
-                    isGuestMode = false
-                    currentUser = Firebase.auth.currentUser
-                },
-                onContinueAsGuest = { nickname, dueEpochDay ->
-                    pendingGuestSetup = nickname to dueEpochDay
-                    guestStore.setGuestSessionActive(true)
-                    isGuestMode = true
-                }
-            )
+            else -> {
+                AuthScreen(
+                    onSelectLanguage = ::updateLanguage,
+                    onAuthSuccess = {
+                        guestStore.setGuestSessionActive(false)
+                        isGuestMode = false
+                        currentUser = Firebase.auth.currentUser
+                    },
+                    onContinueAsGuest = { nickname, dueEpochDay ->
+                        pendingGuestSetup = nickname to dueEpochDay
+                        guestStore.setGuestSessionActive(true)
+                        isGuestMode = true
+                    }
+                )
+            }
         }
     }
 }
@@ -201,6 +231,7 @@ fun GarbhaAppRoot() {
 private fun GuestSanctuaryShell(
     pendingSetup: Pair<String, Long>?,
     onConsumePendingSetup: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onExitGuestForSignIn: () -> Unit
 ) {
     val guestVm: GuestGarbhaViewModel = viewModel(
@@ -278,6 +309,7 @@ private fun GuestSanctuaryShell(
         onDeleteMilestone = guestVm::deleteMilestone,
         onUpdateCalmPreferences = guestVm::updateCalmPreferences,
         onUpdateJourneyInfo = guestVm::updateJourneyInfo,
+        onSelectLanguage = onSelectLanguage,
         onResetGuestData = guestVm::resetLocalGuestData,
         onSignOutOrExitGuest = onExitGuestForSignIn
     )
@@ -286,7 +318,8 @@ private fun GuestSanctuaryShell(
 @Composable
 private fun AuthenticatedSanctuaryShell(
     currentUserId: String,
-    googleDisplayName: String
+    googleDisplayName: String,
+    onSelectLanguage: (AppLanguage) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -407,6 +440,7 @@ private fun AuthenticatedSanctuaryShell(
                         onDeleteMilestone = viewModel::deleteMilestone,
                         onUpdateCalmPreferences = viewModel::updateCalmPreferences,
                         onUpdateJourneyInfo = viewModel::updateJourneyInfo,
+                        onSelectLanguage = onSelectLanguage,
                         onSignOutOrExitGuest = ::handleSignOut
                     )
                 }
@@ -464,10 +498,12 @@ private fun SanctuaryScaffoldShell(
     onDeleteMilestone: (String) -> Unit,
     onUpdateCalmPreferences: (Boolean, Boolean, Long) -> Unit,
     onUpdateJourneyInfo: (String, Long) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onResetGuestData: (() -> Unit)? = null,
     onSignOutOrExitGuest: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val haptics = remember(context) { WarmHapticEngine(context) }
     val soundEngine = remember { CalmSoundEngine() }
     val todayKey = todayDateKey()
@@ -522,6 +558,7 @@ private fun SanctuaryScaffoldShell(
                     ) {
                         MainTab.entries.forEach { tab ->
                             val isSelected = selectedTab == tab
+                            val tabLabel = tab.label(strings)
                             NavigationRailItem(
                                 selected = isSelected,
                                 onClick = {
@@ -531,10 +568,10 @@ private fun SanctuaryScaffoldShell(
                                 icon = {
                                     Icon(
                                         imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes)
+                                        contentDescription = tabLabel
                                     )
                                 },
-                                label = { Text(stringResource(tab.labelRes)) },
+                                label = { Text(tabLabel, maxLines = 1) },
                                 modifier = Modifier.testTag("nav_rail_${tab.name.lowercase()}")
                             )
                         }
@@ -619,6 +656,7 @@ private fun SanctuaryScaffoldShell(
                             ) {
                                 MainTab.entries.forEach { tab ->
                                     val isSelected = selectedTab == tab
+                                    val tabLabel = tab.label(strings)
                                     NavigationBarItem(
                                         selected = isSelected,
                                         onClick = {
@@ -628,10 +666,10 @@ private fun SanctuaryScaffoldShell(
                                         icon = {
                                             Icon(
                                                 imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = stringResource(tab.labelRes)
+                                                contentDescription = tabLabel
                                             )
                                         },
-                                        label = { Text(stringResource(tab.labelRes), maxLines = 1) },
+                                        label = { Text(tabLabel, maxLines = 1) },
                                         modifier = Modifier.testTag("nav_bar_${tab.name.lowercase()}")
                                     )
                                 }
@@ -794,6 +832,7 @@ private fun SanctuaryScaffoldShell(
                     onUpdateCalmPreferences(sound, pulses, goal)
                 },
                 onUpdateJourneyInfo = onUpdateJourneyInfo,
+                onSelectLanguage = onSelectLanguage,
                 onResetGuestData = onResetGuestData,
                 onShowMessage = onPostToast,
                 onSignOut = {
