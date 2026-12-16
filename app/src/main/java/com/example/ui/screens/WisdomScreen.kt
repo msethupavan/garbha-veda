@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Context
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,28 +22,35 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +69,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -68,7 +77,10 @@ import com.example.R
 import com.example.data.model.DharmaStory
 import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.PregnancyJourney
+import com.example.data.model.PregnancyTriviaQuestion
 import com.example.data.model.UserProfile
+import com.example.data.model.currentUtcEpochDay
+import com.example.data.model.todayDateKey
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 import java.util.Locale
@@ -505,16 +517,65 @@ private fun WeekByWeekTriviaSection(
     soundEngine: CalmSoundEngine,
     onTriviaCorrect: () -> Unit
 ) {
+    val context = LocalContext.current
     val currentTrimester = journey.trimester()
-    var selectedTrimesterFilter by remember { mutableIntStateOf(0) } // 0 = All
-    val filteredQuestions = remember(selectedTrimesterFilter) {
-        if (selectedTrimesterFilter == 0) GarbhaContentCatalog.triviaQuestions
-        else GarbhaContentCatalog.triviaQuestions.filter { it.trimester == selectedTrimesterFilter }
+    val todayKey = remember { todayDateKey() }
+    val daySeed = remember { currentUtcEpochDay() }
+    val triviaPrefs = remember(context) {
+        context.getSharedPreferences("garbha_daily_trivia", Context.MODE_PRIVATE)
     }
-    var questionIndex by remember(selectedTrimesterFilter) { mutableIntStateOf(0) }
-    var chosenOption by remember(selectedTrimesterFilter, questionIndex) { mutableIntStateOf(-1) }
 
-    val question = filteredQuestions[questionIndex.mod(filteredQuestions.size)]
+    var selectedTrimesterFilter by remember { mutableIntStateOf(0) } // 0 = All
+    var setOffset by remember(selectedTrimesterFilter) { mutableIntStateOf(0) }
+
+    val dailyQuestions = remember(selectedTrimesterFilter, daySeed, setOffset) {
+        GarbhaContentCatalog.dailyTriviaSet(
+            trimesterFilter = selectedTrimesterFilter,
+            daySeed = daySeed,
+            setOffset = setOffset,
+            setSize = 5
+        )
+    }
+    val poolSize = remember(selectedTrimesterFilter) {
+        GarbhaContentCatalog.triviaPoolSize(selectedTrimesterFilter)
+    }
+
+    val completionKey = "done_${todayKey}_f${selectedTrimesterFilter}_s${setOffset}"
+    val scoreKey = "score_${todayKey}_f${selectedTrimesterFilter}_s${setOffset}"
+
+    var questionIndex by remember(selectedTrimesterFilter, setOffset) { mutableIntStateOf(0) }
+    var chosenOption by remember(selectedTrimesterFilter, setOffset, questionIndex) { mutableIntStateOf(-1) }
+    var isCompleted by remember(selectedTrimesterFilter, setOffset) {
+        mutableStateOf(triviaPrefs.getBoolean(completionKey, false))
+    }
+    var sessionCorrect by remember(selectedTrimesterFilter, setOffset) {
+        mutableIntStateOf(triviaPrefs.getInt(scoreKey, 0))
+    }
+    var sessionResults by remember(selectedTrimesterFilter, setOffset) {
+        mutableStateOf<List<Pair<PregnancyTriviaQuestion, Boolean>>>(emptyList())
+    }
+
+    fun finishCurrentSet() {
+        triviaPrefs.edit()
+            .putBoolean(completionKey, true)
+            .putInt(scoreKey, sessionCorrect)
+            .apply()
+        isCompleted = true
+        haptics.lotusShimmer(profile.warmHapticsEnabled)
+        soundEngine.playRagaNote(6, profile.calmSoundEnabled)
+    }
+
+    fun retryCurrentSet() {
+        triviaPrefs.edit()
+            .remove(completionKey)
+            .remove(scoreKey)
+            .apply()
+        questionIndex = 0
+        chosenOption = -1
+        sessionCorrect = 0
+        sessionResults = emptyList()
+        isCompleted = false
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Shared Trivia Score Banner
@@ -530,14 +591,19 @@ private fun WeekByWeekTriviaSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text("Week-by-Week Growth Trivia", style = MaterialTheme.typography.titleMedium)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Daily Pregnancy Trivia", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "You are in Trimester $currentTrimester • Play together!",
+                        text = if (setOffset == 0) {
+                            "Today's 5-question set • $poolSize essential topics"
+                        } else {
+                            "Bonus Set #${setOffset + 1} • Trimester $currentTrimester"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.primary,
                     shape = RoundedCornerShape(50)
@@ -576,122 +642,398 @@ private fun WeekByWeekTriviaSection(
                         selectedTrimesterFilter = tri
                     },
                     label = { Text(label) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("trivia_filter_$tri")
                 )
             }
         }
 
-        // Active Trivia Card
-        Card(
-            shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Trimester ${question.trimester} • ${question.weekRange}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "${(questionIndex % filteredQuestions.size) + 1} / ${filteredQuestions.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Text(
-                    text = question.question,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                question.options.forEachIndexed { idx, optionText ->
-                    val answered = chosenOption != -1
-                    val isCorrectOption = idx == question.correctIndex
-                    val isSelected = idx == chosenOption
-                    val bgColor = when {
-                        !answered -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        isCorrectOption -> MaterialTheme.colorScheme.secondaryContainer
-                        isSelected -> MaterialTheme.colorScheme.errorContainer
-                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        if (isCompleted) {
+            TriviaCompletionCard(
+                isDailySet = setOffset == 0,
+                bonusNumber = setOffset + 1,
+                correctCount = sessionCorrect.coerceIn(0, dailyQuestions.size),
+                totalCount = dailyQuestions.size,
+                totalPoints = journey.triviaScore,
+                results = sessionResults,
+                onRetry = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    retryCurrentSet()
+                },
+                onNextBonusSet = {
+                    haptics.lotusShimmer(profile.warmHapticsEnabled)
+                    setOffset += 1
+                },
+                onBackToDailySet = if (setOffset > 0) {
+                    {
+                        haptics.softBlossomTap(profile.warmHapticsEnabled)
+                        setOffset = 0
                     }
-                    Surface(
-                        color = bgColor,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable(enabled = !answered) {
-                                chosenOption = idx
-                                if (idx == question.correctIndex) {
-                                    haptics.lotusShimmer(profile.warmHapticsEnabled)
-                                    soundEngine.playRagaNote(5, profile.calmSoundEnabled)
-                                    onTriviaCorrect()
-                                } else {
-                                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                } else null
+            )
+        } else {
+            val safeIndex = questionIndex.coerceIn(0, dailyQuestions.lastIndex)
+            val question = dailyQuestions[safeIndex]
+            val isLastQuestion = safeIndex == dailyQuestions.lastIndex
+            val progress = (safeIndex + if (chosenOption != -1) 1 else 0).toFloat() / dailyQuestions.size.toFloat()
+
+            // Active Trivia Card
+            Card(
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Progress Bar & Header
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = question.topic,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                    )
                                 }
+                                Text(
+                                    text = "Tri ${question.trimester} • ${question.weekRange}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
-                            .testTag("trivia_option_$idx")
-                    ) {
-                        Text(
-                            text = optionText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isSelected || (answered && isCorrectOption)) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier.padding(14.dp)
+                            Text(
+                                text = "Question ${safeIndex + 1} of ${dailyQuestions.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { progress.coerceIn(0.05f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                     }
-                }
 
-                if (chosenOption != -1) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Text(
+                        text = question.question,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    question.options.forEachIndexed { idx, optionText ->
+                        val answered = chosenOption != -1
+                        val isCorrectOption = idx == question.correctIndex
+                        val isSelected = idx == chosenOption
+                        val bgColor = when {
+                            !answered -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            isCorrectOption -> MaterialTheme.colorScheme.secondaryContainer
+                            isSelected -> MaterialTheme.colorScheme.errorContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        }
+                        Surface(
+                            color = bgColor,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(enabled = !answered) {
+                                    chosenOption = idx
+                                    val correct = idx == question.correctIndex
+                                    sessionResults = sessionResults + (question to correct)
+                                    if (correct) {
+                                        sessionCorrect += 1
+                                        haptics.lotusShimmer(profile.warmHapticsEnabled)
+                                        soundEngine.playRagaNote(5, profile.calmSoundEnabled)
+                                        onTriviaCorrect()
+                                    } else {
+                                        haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                    }
+                                }
+                                .testTag("trivia_option_$idx")
                         ) {
                             Text(
-                                text = if (chosenOption == question.correctIndex) "Wonderful! +10 Shared Points" else "Sweet Growth Insight",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
-                            Text(
-                                text = question.explanation,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                                text = optionText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected || (answered && isCorrectOption)) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.padding(14.dp)
                             )
                         }
                     }
 
-                    Button(
-                        onClick = {
-                            haptics.softBlossomTap(profile.warmHapticsEnabled)
-                            questionIndex = (questionIndex + 1) % filteredQuestions.size
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("next_trivia_button")
-                    ) {
-                        Text("Next Growth Question")
+                    if (chosenOption != -1) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = if (chosenOption == question.correctIndex) {
+                                        "Wonderful! +10 Shared Points"
+                                    } else {
+                                        "Good to Know for Maa & Pita"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                                Text(
+                                    text = question.explanation,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                if (isLastQuestion) {
+                                    finishCurrentSet()
+                                } else {
+                                    questionIndex = safeIndex + 1
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("next_trivia_button")
+                        ) {
+                            Text(
+                                text = if (isLastQuestion) {
+                                    if (setOffset == 0) "Finish Today's Trivia" else "Finish Bonus Set"
+                                } else {
+                                    "Next Question (${safeIndex + 2}/${dailyQuestions.size})"
+                                }
+                            )
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                sessionResults = sessionResults + (question to false)
+                                if (isLastQuestion) {
+                                    finishCurrentSet()
+                                } else {
+                                    questionIndex = safeIndex + 1
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("skip_trivia_button")
+                        ) {
+                            Text(if (isLastQuestion) "Skip & Finish Set" else "Skip Question")
+                        }
                     }
-                } else {
-                    OutlinedButton(
-                        onClick = { questionIndex = (questionIndex + 1) % filteredQuestions.size },
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TriviaCompletionCard(
+    isDailySet: Boolean,
+    bonusNumber: Int,
+    correctCount: Int,
+    totalCount: Int,
+    totalPoints: Long,
+    results: List<Pair<PregnancyTriviaQuestion, Boolean>>,
+    onRetry: () -> Unit,
+    onNextBonusSet: () -> Unit,
+    onBackToDailySet: (() -> Unit)?
+) {
+    val praiseMessage = when {
+        correctCount == totalCount -> "Radiant wisdom! You answered every single question right — Maa and Pita are so well prepared."
+        correctCount >= (totalCount - 1) -> "Wonderful job today! You've mastered almost every essential takeaway in this set."
+        correctCount >= (totalCount / 2) -> "Great progress! Every daily question builds calm confidence for your journey."
+        else -> "Every question is a valuable lesson learned. Tap Retry anytime to lock in these key tips!"
+    }
+
+    Card(
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("trivia_completion_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.EmojiEvents,
+                    contentDescription = "Trivia completed",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(38.dp)
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = if (isDailySet) "Completed for Today!" else "Bonus Set #$bonusNumber Complete!",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "$correctCount / $totalCount Correct • +${correctCount * 10} pts earned",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Text(
+                text = praiseMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            Surface(
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isDailySet) "A fresh 5-question set unlocks tomorrow" else "Total couple score",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "$totalPoints pts",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Recap of this round's questions if answered in this session
+            if (results.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Today's Key Takeaways",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    results.forEach { (q, wasCorrect) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (wasCorrect) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+                                contentDescription = if (wasCorrect) "Correct" else "Review",
+                                tint = if (wasCorrect) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(18.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${q.topic}: ${q.options[q.correctIndex]}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = q.explanation,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onRetry,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("trivia_retry_button")
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (isDailySet) "Retry Today's Set" else "Retry This Set")
+                }
+
+                FilledTonalButton(
+                    onClick = onNextBonusSet,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("trivia_next_set_button")
+                ) {
+                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Practice 5 More Questions")
+                }
+
+                if (onBackToDailySet != null) {
+                    TextButton(
+                        onClick = onBackToDailySet,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {
-                        Text("Skip Question")
+                        Text("Return to Today's Daily Set")
                     }
                 }
             }

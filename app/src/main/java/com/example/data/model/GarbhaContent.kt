@@ -16,6 +16,7 @@ data class PregnancyTriviaQuestion(
     val id: String,
     val trimester: Int,
     val weekRange: String,
+    val topic: String = "Baby Growth",
     val question: String,
     val options: List<String>,
     val correctIndex: Int,
@@ -256,127 +257,546 @@ object GarbhaContentCatalog {
     }
 
     val triviaQuestions: List<PregnancyTriviaQuestion> = listOf(
+        // ==================== TRIMESTER 1 (12 Essential Questions) ====================
         PregnancyTriviaQuestion(
             id = "t1_1",
             trimester = 1,
             weekRange = "Weeks 5–6",
+            topic = "Baby Growth",
             question = "Around which pregnancy week does your baby's tiny heart usually begin its first rhythmic beat?",
             options = listOf("Week 3", "Week 6", "Week 12", "Week 16"),
             correctIndex = 1,
-            explanation = "By Week 6, your baby's tiny heart tube starts fluttering at around 100–120 gentle beats per minute!"
+            explanation = "By Week 6, your baby's tiny heart tube begins fluttering at around 100–120 gentle beats per minute."
         ),
         PregnancyTriviaQuestion(
             id = "t1_2",
             trimester = 1,
-            weekRange = "Weeks 8–10",
-            question = "Which vital nutrient during the first trimester especially nurtures baby's early neural tube and brain development?",
-            options = listOf("Folate (Folic Acid)", "Sodium", "Caffeine", "Vitamin K only"),
+            weekRange = "Weeks 4–12",
+            topic = "Nutrition",
+            question = "Which vital nutrient before and during early pregnancy helps prevent neural tube defects in baby's brain and spine?",
+            options = listOf("Folate (Folic Acid)", "Extra Sodium", "Vitamin K only", "Caffeine"),
             correctIndex = 0,
-            explanation = "Folate (folic acid) found in lentils, leafy greens, and prenatal vitamins is essential for healthy brain and spine formation."
+            explanation = "The neural tube closes very early in Trimester 1, making daily Folate (folic acid) from prenatal tablets, lentils, and leafy greens essential."
         ),
         PregnancyTriviaQuestion(
             id = "t1_3",
             trimester = 1,
-            weekRange = "Weeks 10–12",
-            question = "In Indian Garbha Sanskar tradition, why are gentle rhythmic breathing and peaceful evening rest emphasized right from Trimester 1?",
+            weekRange = "Weeks 4–13",
+            topic = "Baby Growth",
+            question = "During which trimester do a baby's major internal organs first form (organogenesis)?",
             options = listOf(
-                "They lower maternal stress hormones (cortisol) and support calm fetal environment",
-                "They make baby sleep 24 hours a day",
-                "They replace the need for prenatal checkups",
-                "They only matter in Week 39"
+                "First Trimester",
+                "Second Trimester",
+                "Third Trimester",
+                "Only after birth"
             ),
             correctIndex = 0,
-            explanation = "Modern science and Ayurveda agree: calm maternal breathing lowers cortisol and promotes steady oxygen-rich blood flow to the placenta."
+            explanation = "Major organs begin forming during the First Trimester, which is why gentle nutrition, avoiding toxins, and checking medications with your OB-GYN matter so much early on."
         ),
+        PregnancyTriviaQuestion(
+            id = "t1_4",
+            trimester = 1,
+            weekRange = "Weeks 4–13",
+            topic = "Safety & Diet",
+            question = "What is the widely recommended daily caffeine limit during pregnancy (counting tea, coffee, cola, and chocolate)?",
+            options = listOf(
+                "Under 200 mg per day (about 1 mug of coffee or 2 light cups of tea)",
+                "Up to 600 mg per day",
+                "1,000 mg per day",
+                "Caffeine is not absorbed during pregnancy"
+            ),
+            correctIndex = 0,
+            explanation = "Caffeine crosses the placenta and is metabolized much more slowly in pregnancy, so staying under 200 mg/day helps protect healthy birth weight and restful sleep."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t1_5",
+            trimester = 1,
+            weekRange = "Weeks 4–13",
+            topic = "Food Safety",
+            question = "Which foods should expecting mothers strictly avoid to prevent harmful bacteria like Listeria or Salmonella?",
+            options = listOf(
+                "Well-cooked moong dal and steamed vegetables",
+                "Unpasteurized milk/cheeses, raw sprouts, and raw or undercooked seafood",
+                "Pasteurized homemade curd and thoroughly washed fruits",
+                "Soaked and peeled almonds"
+            ),
+            correctIndex = 1,
+            explanation = "Always boil or choose pasteurized milk, steam sprouts lightly, and eat freshly cooked hot foods to avoid foodborne infections."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t1_6",
+            trimester = 1,
+            weekRange = "Weeks 8–12",
+            topic = "Baby Senses",
+            question = "Which sense is the very FIRST to begin developing in a growing baby inside the womb?",
+            options = listOf("Full color sight", "Touch", "Smell", "Balance"),
+            correctIndex = 1,
+            explanation = "Touch receptors around the baby's face and mouth begin forming as early as Week 8, making touch the earliest awakening sense."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t1_7",
+            trimester = 1,
+            weekRange = "Weeks 6–12",
+            topic = "Wellness",
+            question = "What simple eating habit best helps soothe morning nausea and early pregnancy acidity?",
+            options = listOf(
+                "Skipping breakfast until 1 PM",
+                "Eating 5–6 small, light, bland meals every 2–3 hours",
+                "Drinking very spicy tea on an empty stomach",
+                "Eating one huge heavy meal at midnight"
+            ),
+            correctIndex = 1,
+            explanation = "An empty stomach worsens nausea and acid buildup. Small frequent portions — plus a dry cracker or roasted makhana on waking — keep blood sugar steady."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t1_8",
+            trimester = 1,
+            weekRange = "Weeks 6–13",
+            topic = "Garbha Sanskar",
+            question = "Why do both Ayurveda and modern obstetrics value slow rhythmic breathing and calm evening rest from Trimester 1?",
+            options = listOf(
+                "They lower stress hormones (cortisol) and support steady placental circulation",
+                "They replace prenatal checkups",
+                "They only help in Week 39",
+                "They stop the baby from moving"
+            ),
+            correctIndex = 0,
+            explanation = "Calm maternal breathing lowers cortisol and activates the body's relaxation response, creating a peaceful, oxygen-rich sanctuary for baby."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t1_9",
+            trimester = 1,
+            weekRange = "Weeks 6–12",
+            topic = "Hydration",
+            question = "If plain water triggers nausea in early pregnancy, what is a safe, soothing way to stay hydrated?",
+            options = listOf(
+                "Avoid all liquids until evening",
+                "Take small sips of tender coconut water, lemon-mint water, or diluted jeera water",
+                "Drink energy drinks",
+                "Drink ice-cold soda all day"
+            ),
+            correctIndex = 1,
+            explanation = "Small frequent sips of room-temperature coconut water, lemon-ginger water, or clear soups restore electrolytes gently without triggering gag reflexes."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t1_10",
+            trimester = 1,
+            weekRange = "Weeks 4–13",
+            topic = "Safety & Care",
+            question = "Before taking any over-the-counter medicine or strong herbal kadha/choorna during pregnancy, what should you always do?",
+            options = listOf(
+                "Assume anything labeled 'natural' is automatically safe",
+                "Confirm with your OB-GYN or healthcare provider first",
+                "Double the adult dose",
+                "Ask on social media instead of your doctor"
+            ),
+            correctIndex = 1,
+            explanation = "Even natural herbs and common OTC tablets can cross the placenta or stimulate contractions — always check with your OB-GYN first."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t1_11",
+            trimester = 1,
+            weekRange = "Weeks 8–13",
+            topic = "Movement",
+            question = "For most uncomplicated pregnancies (with doctor approval), what kind of movement is healthiest?",
+            options = listOf(
+                "Complete bed rest for all 9 months",
+                "Gentle daily walking and pregnancy-safe stretches at a comfortable talk pace",
+                "High-impact contact sports",
+                "Hot sauna workouts"
+            ),
+            correctIndex = 1,
+            explanation = "Gentle daily walking (20–30 min) supports mood, circulation, digestion, and sleep — just avoid overheating and always follow your doctor's advice."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t1_12",
+            trimester = 1,
+            weekRange = "Weeks 7–12",
+            topic = "Mother Care",
+            question = "Why do many mothers feel unusually sleepy and tired during the first trimester even though baby is still tiny?",
+            options = listOf(
+                "Rising progesterone, placenta building, and growing blood volume take huge energy",
+                "It means something is always wrong",
+                "Because the baby is already 3 kilograms",
+                "Because drinking water makes you sleepy"
+            ),
+            correctIndex = 0,
+            explanation = "Building the entire placenta and surging progesterone require tremendous metabolic work. Honoring extra rest is one of the best gifts you can give yourself!"
+        ),
+
+        // ==================== TRIMESTER 2 (12 Essential Questions) ====================
         PregnancyTriviaQuestion(
             id = "t2_1",
             trimester = 2,
-            weekRange = "Weeks 18–20",
-            question = "Around Weeks 18–20, which remarkable sense awakens so baby can start hearing mother's heartbeat and father's voice?",
-            options = listOf("Full color vision", "Hearing", "Walking reflexes", "Reading"),
+            weekRange = "Weeks 18–24",
+            topic = "Baby Senses",
+            question = "Around Weeks 18–24, which remarkable sense awakens so baby can start hearing mother's heartbeat and father's voice?",
+            options = listOf("Full color vision", "Hearing", "Reading", "Walking reflexes"),
             correctIndex = 1,
-            explanation = "Tiny inner-ear bones harden around Week 18, letting your baby listen to your heartbeat, soothing ragas, and loving voices!"
+            explanation = "Inner-ear bones harden around Week 18–22, allowing baby to hear your heartbeat, soothing ragas, mantras, and both parents' loving voices."
         ),
         PregnancyTriviaQuestion(
             id = "t2_2",
             trimester = 2,
             weekRange = "Weeks 16–22",
-            question = "What is the poetic name given to the very first fluttery baby movements a mother feels?",
+            topic = "Baby Growth",
+            question = "What is the special name for the very first butterfly-like baby flutters a mother feels?",
             options = listOf("Quickening", "Lullabying", "Blooming", "Nesting"),
             correctIndex = 0,
-            explanation = "'Quickening' describes those magical first butterfly-wing flutters, typically felt between Weeks 16 and 22."
+            explanation = "'Quickening' describes those magical first gentle flutters, typically noticed between Weeks 16 and 22 (sometimes slightly earlier in second pregnancies)."
         ),
         PregnancyTriviaQuestion(
             id = "t2_3",
             trimester = 2,
-            weekRange = "Weeks 20–24",
-            question = "Why do doctors often recommend sleeping on the left side from mid-pregnancy onward?",
+            weekRange = "Weeks 20–27",
+            topic = "Safe Sleep",
+            question = "From mid-pregnancy onward, why do doctors recommend sleeping on your left side instead of flat on your back?",
             options = listOf(
-                "It improves blood and nutrient flow to the placenta and baby",
-                "It prevents baby from kicking",
-                "It makes morning tea taste sweeter",
-                "It doubles baby's height overnight"
+                "It keeps the heavy uterus from pressing on the vena cava vein, maximizing blood flow to baby",
+                "It stops the baby from kicking",
+                "It makes baby grow twice as fast overnight",
+                "It prevents dreams"
             ),
             correctIndex = 0,
-            explanation = "Resting on your left side relieves pressure on the major vena cava vein, maximizing gentle circulation to your growing baby."
+            explanation = "Lying flat on your back can compress the inferior vena cava, causing dizziness and reducing placental blood flow. Left-side sleeping with a pillow between knees keeps circulation optimal."
         ),
         PregnancyTriviaQuestion(
             id = "t2_4",
             trimester = 2,
-            weekRange = "Weeks 22–26",
-            question = "Can your baby taste subtle flavors from the nutritious foods mother eats during Trimester 2?",
+            weekRange = "Weeks 18–22",
+            topic = "Prenatal Scans",
+            question = "What is the primary purpose of the mid-pregnancy 'Anomaly Scan' (typically done between Weeks 18 and 22)?",
             options = listOf(
-                "No, taste buds only appear after age one",
-                "Yes, aromatic flavors gently infuse the amniotic fluid",
-                "Only salty foods",
-                "Only cold water"
+                "Only to check mother's height",
+                "A detailed check of baby's organs, spine, heart, limbs, placenta position, and fluid levels",
+                "To schedule the exact hour of birth",
+                "To test blood sugar"
             ),
             correctIndex = 1,
-            explanation = "By Week 21–24, taste buds mature and mild aromatic flavors like cardamom, fruits, and vegetables gently introduce baby to healthy tastes!"
+            explanation = "The targeted 18–22 week Anomaly Scan gives your OB-GYN a thorough look at baby's structural growth and placental placement."
         ),
+        PregnancyTriviaQuestion(
+            id = "t2_5",
+            trimester = 2,
+            weekRange = "Weeks 24–28",
+            topic = "Prenatal Tests",
+            question = "What routine screening test is usually done between Weeks 24 and 28 to check for Gestational Diabetes?",
+            options = listOf(
+                "Oral Glucose Tolerance Test (OGTT / Glucose Challenge)",
+                "Eye vision chart test",
+                "Hearing test",
+                "Dental X-ray"
+            ),
+            correctIndex = 0,
+            explanation = "Pregnancy hormones can temporarily raise blood sugar. Catching Gestational Diabetes early through the 24–28 week glucose test keeps both mother and baby safe and healthy."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t2_6",
+            trimester = 2,
+            weekRange = "Weeks 14–27",
+            topic = "Nutrition",
+            question = "Why is pairing iron-rich foods (like palak, dal, or iron tablets) with Vitamin C (lemon, amla, or orange) so helpful?",
+            options = listOf(
+                "Vitamin C significantly boosts your body's absorption of iron",
+                "Vitamin C cancels out iron",
+                "It makes food taste salty",
+                "It replaces all water intake"
+            ),
+            correctIndex = 0,
+            explanation = "Vitamin C converts plant/supplement iron into a form your gut absorbs far better, helping prevent iron-deficiency anemia and fatigue."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t2_7",
+            trimester = 2,
+            weekRange = "Weeks 14–27",
+            topic = "Nutrition",
+            question = "Why do doctors advise spacing Iron and Calcium tablets (or milk/tea) at least 2 hours apart?",
+            options = listOf(
+                "Calcium and tea tannins block iron from absorbing well when taken together",
+                "They change color in the bottle",
+                "Calcium cannot be taken in the afternoon",
+                "There is no reason to space them"
+            ),
+            correctIndex = 0,
+            explanation = "Calcium competes with iron for absorption in the gut, and tea/coffee tannins bind to iron. Spacing them by 2 hours ensures you get full benefit from both!"
+        ),
+        PregnancyTriviaQuestion(
+            id = "t2_8",
+            trimester = 2,
+            weekRange = "Weeks 14–27",
+            topic = "Mother Care",
+            question = "By roughly how much does a pregnant mother's blood volume increase to nourish the placenta and growing baby?",
+            options = listOf("About 5%", "Nearly 45–50%", "It decreases by 20%", "It stays exactly the same"),
+            correctIndex = 1,
+            explanation = "Maternal blood volume rises by nearly 50%! That's why adequate iron, protein, and daily hydration (8+ glasses) are vital for steady energy."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t2_9",
+            trimester = 2,
+            weekRange = "Weeks 21–26",
+            topic = "Baby Senses",
+            question = "Can your baby taste subtle flavors from the nutritious meals mother enjoys during Trimester 2?",
+            options = listOf(
+                "No, taste buds appear only after age one",
+                "Yes — mild aromatic flavors gently infuse the amniotic fluid",
+                "Only ice-cold drinks",
+                "Only salt"
+            ),
+            correctIndex = 1,
+            explanation = "By Weeks 21–24, baby's taste buds mature! Eating varied fruits, greens, dals, and gentle spices like cardamom introduces healthy flavor preferences early."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t2_10",
+            trimester = 2,
+            weekRange = "Weeks 20–27",
+            topic = "Warning Signs",
+            question = "Which set of symptoms should prompt an IMMEDIATE call to your OB-GYN or clinic?",
+            options = listOf(
+                "Mild afternoon sleepiness",
+                "Vaginal bleeding, fluid leaking, severe persistent headache/blurry vision, or sudden face/hand swelling",
+                "Feeling hungry every 3 hours",
+                "Baby kicking playfully after dinner"
+            ),
+            correctIndex = 1,
+            explanation = "Bleeding, fluid leakage, severe headaches/vision changes, sudden facial/hand swelling, or high fever can signal preeclampsia or urgent issues — always call your doctor right away."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t2_11",
+            trimester = 2,
+            weekRange = "Weeks 18–26",
+            topic = "Partner Bonding",
+            question = "Why is it wonderful for Pita (father) to speak or read aloud softly near the belly in the evening?",
+            options = listOf(
+                "Lower-pitched voices carry clearly through amniotic fluid, helping baby recognize Pita's voice at birth",
+                "Only mother's voice can be heard inside the womb",
+                "It stops baby from sleeping",
+                "Baby can only hear loud alarms"
+            ),
+            correctIndex = 0,
+            explanation = "Research shows deeper voice frequencies travel smoothly into the womb — newborns often calm down immediately when they hear a father's familiar loving voice!"
+        ),
+        PregnancyTriviaQuestion(
+            id = "t2_12",
+            trimester = 2,
+            weekRange = "Weeks 20–27",
+            topic = "Mother Care",
+            question = "What simple daily habit gently eases mild ankle swelling and heavy legs in mid-to-late pregnancy?",
+            options = listOf(
+                "Standing still in one spot for hours",
+                "Elevating feet for 15 minutes, staying hydrated, and reducing extra salty snacks",
+                "Stopping water intake completely",
+                "Wearing tight elastic socks"
+            ),
+            correctIndex = 1,
+            explanation = "Resting with feet gently elevated, flexing ankles, staying well-hydrated, and keeping salt light all support healthy circulation."
+        ),
+
+        // ==================== TRIMESTER 3 (12 Essential Questions) ====================
         PregnancyTriviaQuestion(
             id = "t3_1",
             trimester = 3,
-            weekRange = "Weeks 28–32",
-            question = "What happens around Week 28 when baby enters REM sleep cycles?",
+            weekRange = "Weeks 28–38",
+            topic = "Baby Safety",
+            question = "Why do doctors recommend daily 'Kick Counts' in Trimester 3, and what is a common reassuring target?",
             options = listOf(
-                "Baby's brain practices dreaming and early memory consolidation",
-                "Baby stops growing",
-                "Baby can no longer hear voices",
-                "Baby's heartbeat pauses"
+                "To track baby's well-being; feeling about 10 distinct movements within 2 hours (call doctor if movements noticeably drop)",
+                "To predict baby's height",
+                "Only 1 kick per week is expected",
+                "To decide baby's zodiac sign"
             ),
             correctIndex = 0,
-            explanation = "Around Week 28, rapid eye movement (REM) cycles appear, supporting rapid brain wiring and soothing recognition of familiar lullabies."
+            explanation = "Steady daily movement is a reassuring sign of good oxygenation and health. Pick a quiet time when baby is active, and contact your OB-GYN right away if movements suddenly decrease."
         ),
         PregnancyTriviaQuestion(
             id = "t3_2",
             trimester = 3,
-            weekRange = "Weeks 30–36",
-            question = "How does avoiding bright late-night smartphone scrolling help both mother and baby?",
+            weekRange = "Weeks 28–34",
+            topic = "Baby Growth",
+            question = "What exciting brain milestone begins around Week 28 when baby enters REM sleep cycles?",
             options = listOf(
-                "Protects natural melatonin rhythm for deeper sleep and calmer fetal rest cycles",
-                "Makes the phone heavier",
-                "Reduces water absorption",
-                "Has no effect on sleep"
+                "Baby's brain practices dreaming and early memory consolidation",
+                "Baby stops growing",
+                "Baby loses hearing temporarily",
+                "Baby stops moving"
             ),
             correctIndex = 0,
-            explanation = "Blue light suppresses melatonin, which crosses the placenta to help regulate baby's gentle day-night circadian rhythm!"
+            explanation = "Around Week 28, rapid eye movement (REM) sleep appears, helping wire trillions of brain connections while baby rests."
         ),
         PregnancyTriviaQuestion(
             id = "t3_3",
             trimester = 3,
-            weekRange = "Weeks 34–40",
-            question = "After birth, how do newborns often react when they hear a soothing lullaby or nature sound played regularly in the third trimester?",
+            weekRange = "Weeks 30–36",
+            topic = "Safe Sleep",
+            question = "How does dimming screens and avoiding bright late-night scrolling help both mother and baby?",
             options = listOf(
-                "They recognize it and calm down more easily",
-                "They completely forget it within 1 minute",
-                "They cannot hear until 6 months old",
-                "They only recognize loud alarms"
+                "Protects natural melatonin, which crosses the placenta to help regulate baby's day-night rhythm",
+                "Makes the phone battery heavier",
+                "Stops hydration",
+                "Has zero effect on sleep"
             ),
             correctIndex = 0,
-            explanation = "Studies show newborns recognize melodies and gentle voices heard repeatedly in the third trimester, finding instant comfort in them."
+            explanation = "Bright blue light suppresses melatonin. Using Eyes-Rest audio mode before bed protects deeper maternal sleep and nurtures baby's circadian rhythm."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t3_4",
+            trimester = 3,
+            weekRange = "Weeks 37–40",
+            topic = "Labor Prep",
+            question = "Medically, which gestational window is defined as a 'Full-Term' pregnancy?",
+            options = listOf("32–34 weeks", "35–36 weeks", "39 weeks 0 days to 40 weeks 6 days", "44–45 weeks"),
+            correctIndex = 2,
+            explanation = "While 'early term' starts at 37 weeks, 'full term' is 39–40 weeks — giving baby's lungs, brain, and liver precious final weeks to mature."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t3_5",
+            trimester = 3,
+            weekRange = "Weeks 34–40",
+            topic = "Labor Prep",
+            question = "How can you usually tell True Labor contractions apart from Braxton Hicks ('practice') contractions?",
+            options = listOf(
+                "True labor contractions fade away when you rest or drink water",
+                "True labor contractions grow progressively regular, closer together, stronger, and don't stop with rest",
+                "True labor only lasts 5 seconds once a day",
+                "Braxton Hicks always break your water"
+            ),
+            correctIndex = 1,
+            explanation = "Braxton Hicks are irregular and ease up with water or changing position. True labor settles into a steady, intensifying pattern that dilates the cervix."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t3_6",
+            trimester = 3,
+            weekRange = "Weeks 36–40",
+            topic = "Labor Prep",
+            question = "If your water breaks (either a sudden gush or a steady trickle), what is the safest next step?",
+            options = listOf(
+                "Wait 24 hours without telling anyone",
+                "Note the time, color (clear vs green/brown), and odor, and call your OB-GYN or hospital right away",
+                "Take a long hot bath first",
+                "Go to sleep and check tomorrow"
+            ),
+            correctIndex = 1,
+            explanation = "Once the amniotic sac opens, noting the time and fluid color (clear is expected; greenish/brownish needs prompt evaluation) and calling your care team protects baby from infection."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t3_7",
+            trimester = 3,
+            weekRange = "Weeks 34–40",
+            topic = "Newborn Care",
+            question = "What is 'Colostrum' — often lovingly called 'liquid gold' — produced in late pregnancy and the first days after birth?",
+            options = listOf(
+                "Baby's first bath oil",
+                "Thick, concentrated, antibody-rich first breast milk that acts as baby's natural first immunization",
+                "A formula powder",
+                "A newborn blanket"
+            ),
+            correctIndex = 1,
+            explanation = "Newborns have tiny cherry-sized stomachs! Just a few drops of antibody-packed colostrum per feed coat baby's gut and protect immunity beautifully."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t3_8",
+            trimester = 3,
+            weekRange = "Weeks 36–40",
+            topic = "Newborn Care",
+            question = "Why is immediate 'Skin-to-Skin' contact (holding baby bare on parent's chest) encouraged during the first Golden Hour after birth?",
+            options = listOf(
+                "It naturally stabilizes baby's temperature, heartbeat, blood sugar, and supports early bonding & feeding",
+                "It is only done after 1 month",
+                "It makes baby colder",
+                "Only doctors can hold baby"
+            ),
+            correctIndex = 0,
+            explanation = "Immediate skin-to-skin warmth calms baby's crying, regulates breathing and body heat, and triggers bonding oxytocin for both parent and newborn."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t3_9",
+            trimester = 3,
+            weekRange = "Weeks 36–40",
+            topic = "Newborn Safety",
+            question = "According to Newborn Safe Sleep ABC guidelines, how should a baby ALWAYS be placed to sleep?",
+            options = listOf(
+                "On their stomach with plush pillows",
+                "Alone, on their Back, on a firm flat mattress in a bare Crib (no loose blankets, pillows, or toys)",
+                "Propped on their side with rolled towels",
+                "Under a heavy quilt"
+            ),
+            correctIndex = 1,
+            explanation = "Back-to-sleep on a firm, clear sleep surface dramatically reduces Sudden Infant Death Syndrome (SIDS) risk."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t3_10",
+            trimester = 3,
+            weekRange = "Weeks 36–40",
+            topic = "Newborn Basics",
+            question = "What are the soft spots on a newborn's head called, and why are they completely normal?",
+            options = listOf(
+                "Fontanelles — they let the skull flex safely during birth and give room for rapid brain growth",
+                "Bruises from kicking",
+                "Hollow spaces that never close",
+                "Cartilage ears"
+            ),
+            correctIndex = 0,
+            explanation = "Fontanelles are protected by a tough membrane and naturally allow safe delivery and extraordinary brain growth during baby's first 18 months."
+        ),
+        PregnancyTriviaQuestion(
+            id = "t3_11",
+            trimester = 3,
+            weekRange = "Weeks 34–40",
+            topic = "Baby Senses",
+            question = "How do newborns often respond after birth when they hear a soothing mantra, lullaby, or rain sound played regularly in Trimester 3?",
+            options = listOf(
+                "They recognize the familiar rhythm and settle down more calmly",
+                "They forget all sounds within 1 minute of birth",
+                "They cannot hear until 6 months old",
+                "They only respond to loud beeps"
+            ),
+            correctIndex = 0,
+            explanation = "Babies remember melodies and calm voices heard repeatedly in the womb — playing your favorite Garbha Veda soundscape after birth feels like home!"
+        ),
+        PregnancyTriviaQuestion(
+            id = "t3_12",
+            trimester = 3,
+            weekRange = "Weeks 32–40",
+            topic = "Newborn Fun Fact",
+            question = "True or False: Newborn babies are born with hard, bony kneecaps just like adults.",
+            options = listOf(
+                "True — kneecaps are solid bone at birth",
+                "False — newborns have soft flexible cartilage kneecaps that harden into bone in early childhood"
+            ),
+            correctIndex = 1,
+            explanation = "Amazingly, babies are born with soft cartilage instead of bony kneecaps, making birth and early crawling super flexible until bone ossifies between ages 2 and 6!"
         )
     )
+
+    /**
+     * Selects a focused daily batch of [setSize] questions (default 5) from the pool for
+     * [trimesterFilter] (0 = All 36 questions, 1/2/3 = 12 questions for that trimester).
+     * Rotates deterministically every day via [daySeed], and supports bonus sets via [setOffset].
+     */
+    fun dailyTriviaSet(
+        trimesterFilter: Int,
+        daySeed: Long = currentUtcEpochDay(),
+        setOffset: Int = 0,
+        setSize: Int = 5
+    ): List<PregnancyTriviaQuestion> {
+        val pool = if (trimesterFilter == 0) {
+            triviaQuestions
+        } else {
+            triviaQuestions.filter { it.trimester == trimesterFilter }
+        }
+        if (pool.size <= setSize) return pool
+        val totalSlots = pool.size
+        // Step through a deterministic daily permutation so consecutive days feel fresh and balanced
+        val shuffledPool = pool.shuffled(java.util.Random(daySeed / 7L + trimesterFilter * 97L))
+        val startIndex = (((daySeed + setOffset).toInt() * setSize) % totalSlots + totalSlots) % totalSlots
+        return List(setSize) { idx ->
+            shuffledPool[(startIndex + idx) % totalSlots]
+        }
+    }
+
+    fun triviaPoolSize(trimesterFilter: Int): Int {
+        return if (trimesterFilter == 0) triviaQuestions.size
+        else triviaQuestions.count { it.trimester == trimesterFilter }
+    }
 
     val dharmaStories: List<DharmaStory> = listOf(
         DharmaStory(
