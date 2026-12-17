@@ -52,8 +52,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.example.data.model.ParentRole
 import com.example.data.model.PartnerCareTask
 import com.example.data.model.PartnerTaskCategory
+import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
 import com.example.wellness.CalmSoundEngine
@@ -66,7 +68,7 @@ fun PartnerChecklistScreen(
     isGuestMode: Boolean,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
-    onAddTask: (title: String, category: PartnerTaskCategory, note: String) -> Unit,
+    onAddTask: (title: String, category: PartnerTaskCategory, note: String, assignee: TaskAssignee) -> Unit,
     onToggleTask: (PartnerCareTask) -> Unit,
     onDeleteTask: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -282,8 +284,8 @@ fun PartnerChecklistScreen(
     if (showAddDialog) {
         AddPartnerTaskDialog(
             initialCategory = selectedCategory ?: PartnerTaskCategory.DAILY_CARE,
-            onSave = { title, cat, note ->
-                onAddTask(title, cat, note)
+            onSave = { title, cat, note, assignee ->
+                onAddTask(title, cat, note, assignee)
                 showAddDialog = false
             },
             onDismiss = { showAddDialog = false }
@@ -335,16 +337,33 @@ private fun PartnerTaskCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(50)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = task.parsedCategory().label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = task.parsedAssignee().shortLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = task.parsedCategory().label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
                 }
                 Text(
                     text = task.title,
@@ -357,6 +376,16 @@ private fun PartnerTaskCard(
                         text = task.note,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (task.completed && task.completedByName.isNotBlank()) {
+                    val roleTitle = if (task.completedByRole.isNotBlank()) {
+                        ParentRole.fromRaw(task.completedByRole).sanskritTitle
+                    } else ""
+                    Text(
+                        text = if (roleTitle.isNotBlank()) "Checked by $roleTitle • ${task.completedByName}" else "Checked by ${task.completedByName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             }
@@ -380,16 +409,17 @@ private fun PartnerTaskCard(
 @Composable
 private fun AddPartnerTaskDialog(
     initialCategory: PartnerTaskCategory,
-    onSave: (String, PartnerTaskCategory, String) -> Unit,
+    onSave: (String, PartnerTaskCategory, String, TaskAssignee) -> Unit,
     onDismiss: () -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(initialCategory) }
+    var assignee by remember { mutableStateOf(TaskAssignee.FATHER) }
     var note by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add to Pita's Checklist", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text("Add Joint Care Task", style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -403,6 +433,19 @@ private fun AddPartnerTaskDialog(
                         .fillMaxWidth()
                         .testTag("partner_task_title_input")
                 )
+                Text("Assigned To", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    TaskAssignee.entries.forEach { who ->
+                        FilterChip(
+                            selected = assignee == who,
+                            onClick = { assignee = who },
+                            label = { Text(who.shortLabel) }
+                        )
+                    }
+                }
                 Text("Category", style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier
@@ -433,7 +476,7 @@ private fun AddPartnerTaskDialog(
         },
         confirmButton = {
             Button(
-                onClick = { if (title.isNotBlank()) onSave(title.trim(), category, note.trim()) },
+                onClick = { if (title.isNotBlank()) onSave(title.trim(), category, note.trim(), assignee) },
                 enabled = title.isNotBlank(),
                 modifier = Modifier.testTag("save_partner_task_button")
             ) {

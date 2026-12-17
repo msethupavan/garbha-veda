@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Medication
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -69,12 +71,17 @@ import com.example.data.model.CalmSoundCue
 import com.example.data.model.CareReminder
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
+import com.example.data.model.KickSession
+import com.example.data.model.KickStrength
+import com.example.data.model.MilestoneCategory
+import com.example.data.model.MilestoneNote
 import com.example.data.model.PartnerCareTask
 import com.example.data.model.PartnerTaskCategory
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
+import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.formatTime12Hour
 import com.example.i18n.LocalAppStrings
@@ -82,7 +89,7 @@ import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
-enum class CareSection { TABLETS, AYURVEDIC_DIET, PARTNER_LIST, HISTORY, DAILY_ROUTINES, DOCTOR_VISITS }
+enum class CareSection { TOGETHER_SYNC, KICK_COUNTER, TABLETS, AYURVEDIC_DIET, PARTNER_LIST, HISTORY, DAILY_ROUTINES, DOCTOR_VISITS }
 
 @Composable
 fun CareScheduleScreen(
@@ -91,19 +98,23 @@ fun CareScheduleScreen(
     selectedSection: CareSection,
     onSelectSection: (CareSection) -> Unit,
     healthLogs: List<DailyHealthLog>,
+    kickSessions: List<KickSession>,
     isGuestMode: Boolean,
     tablets: List<PrenatalTablet>,
     partnerTasks: List<PartnerCareTask>,
     reminders: List<CareReminder>,
     appointments: List<DoctorAppointment>,
+    milestones: List<MilestoneNote>,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
+    onSaveKickSession: (Long, Long, Long, Int, List<Long>, KickStrength, String) -> Unit,
+    onDeleteKickSession: (String) -> Unit,
     onAddTablet: (String, String, TabletMealTiming, String, Int, Int, String, CalmSoundCue) -> Unit,
     onUpdateTablet: (String, String, String, TabletMealTiming, String, Int, Int, String, CalmSoundCue) -> Unit,
     onToggleTabletTaken: (PrenatalTablet) -> Unit,
     onToggleTabletReminder: (PrenatalTablet, Boolean) -> Unit,
     onDeleteTablet: (String) -> Unit,
-    onAddPartnerTask: (String, PartnerTaskCategory, String) -> Unit,
+    onAddPartnerTask: (String, PartnerTaskCategory, String, TaskAssignee) -> Unit,
     onTogglePartnerTask: (PartnerCareTask) -> Unit,
     onDeletePartnerTask: (String) -> Unit,
     onAddReminder: (String, String, Int, Int, ReminderCategory, CalmSoundCue) -> Unit,
@@ -113,6 +124,10 @@ fun CareScheduleScreen(
     onAddAppointment: (String, String, String, String, String, Long, String) -> Unit,
     onToggleAppointmentDone: (DoctorAppointment) -> Unit,
     onDeleteAppointment: (String) -> Unit,
+    onAddMilestone: (String, String, Int, MilestoneCategory) -> Unit,
+    onToggleMilestoneDone: (MilestoneNote) -> Unit,
+    onDeleteMilestone: (String) -> Unit,
+    onSignInToSync: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -140,6 +155,26 @@ fun CareScheduleScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            FilterChip(
+                selected = selectedSection == CareSection.TOGETHER_SYNC,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectSection(CareSection.TOGETHER_SYNC)
+                },
+                label = { Text(strings.careTogetherSync) },
+                leadingIcon = { Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_together_sync")
+            )
+            FilterChip(
+                selected = selectedSection == CareSection.KICK_COUNTER,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectSection(CareSection.KICK_COUNTER)
+                },
+                label = { Text("${strings.careKickCounter} (${kickSessions.size})") },
+                leadingIcon = { Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_kick_counter")
+            )
             FilterChip(
                 selected = selectedSection == CareSection.TABLETS,
                 onClick = {
@@ -203,6 +238,49 @@ fun CareScheduleScreen(
         }
 
         when (selectedSection) {
+            CareSection.TOGETHER_SYNC -> {
+                SharedSyncScreen(
+                    profile = profile,
+                    journey = journey,
+                    isGuestMode = isGuestMode,
+                    reminders = reminders,
+                    tablets = tablets,
+                    partnerTasks = partnerTasks,
+                    milestones = milestones,
+                    appointments = appointments,
+                    haptics = haptics,
+                    soundEngine = soundEngine,
+                    onToggleReminderDone = onToggleReminderDone,
+                    onAddReminder = onAddReminder,
+                    onDeleteReminder = onDeleteReminder,
+                    onToggleTabletTaken = onToggleTabletTaken,
+                    onAddPartnerTask = onAddPartnerTask,
+                    onTogglePartnerTask = onTogglePartnerTask,
+                    onDeletePartnerTask = onDeletePartnerTask,
+                    onAddMilestone = onAddMilestone,
+                    onToggleMilestoneDone = onToggleMilestoneDone,
+                    onDeleteMilestone = onDeleteMilestone,
+                    onToggleAppointmentDone = onToggleAppointmentDone,
+                    onDeleteAppointment = onDeleteAppointment,
+                    onSignInToSync = onSignInToSync,
+                    onShowMessage = onShowMessage,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            CareSection.KICK_COUNTER -> {
+                KickCounterScreen(
+                    profile = profile,
+                    journey = journey,
+                    healthLogs = healthLogs,
+                    kickSessions = kickSessions,
+                    isGuestMode = isGuestMode,
+                    haptics = haptics,
+                    soundEngine = soundEngine,
+                    onSaveKickSession = onSaveKickSession,
+                    onDeleteKickSession = onDeleteKickSession,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             CareSection.TABLETS -> {
                 TabletsScreen(
                     profile = profile,

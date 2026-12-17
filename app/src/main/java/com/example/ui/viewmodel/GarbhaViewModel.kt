@@ -7,6 +7,8 @@ import com.example.data.model.CalmSoundCue
 import com.example.data.model.CareReminder
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
+import com.example.data.model.KickSession
+import com.example.data.model.KickStrength
 import com.example.data.model.MaternalMood
 import com.example.data.model.MilestoneCategory
 import com.example.data.model.MilestoneNote
@@ -17,6 +19,7 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
+import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.todayDateKey
 import com.example.data.remote.GarbhaRepository
@@ -160,6 +163,15 @@ class GarbhaViewModel(
             else repository.observePartnerTasks(journeyId, currentUserId)
                 .map<List<PartnerCareTask>, UiState<List<PartnerCareTask>>> { UiState.Success(it) }
                 .catch { error -> handleFlowError(error, "partner_tasks") { emit(it) } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val kickSessionsState: StateFlow<UiState<List<KickSession>>> = activeJourneyIdFlow
+        .flatMapLatest { journeyId ->
+            if (journeyId == null) flowOf<UiState<List<KickSession>>>(UiState.Success(emptyList()))
+            else repository.observeKickSessions(journeyId, currentUserId)
+                .map<List<KickSession>, UiState<List<KickSession>>> { UiState.Success(it) }
+                .catch { error -> handleFlowError(error, "kick_sessions") { emit(it) } }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
 
@@ -421,6 +433,7 @@ class GarbhaViewModel(
 
     fun toggleReminderDone(reminder: CareReminder) {
         val journey = currentJourney() ?: return
+        val profile = currentProfile()
         val existing = todayHealthLog()
         val wasCompleted = reminder.completedToday()
         val updatedRoutines = if (wasCompleted) {
@@ -429,7 +442,13 @@ class GarbhaViewModel(
             ((existing?.completedRoutineTitles ?: emptyList()) + reminder.title).distinct()
         }
         viewModelScope.launch {
-            repository.toggleReminderCompletedToday(journey.id, reminder.id, wasCompleted)
+            repository.toggleReminderCompletedToday(
+                journeyId = journey.id,
+                reminderId = reminder.id,
+                currentlyCompleted = wasCompleted,
+                completedByName = profile?.displayName.orEmpty(),
+                completedByRole = profile?.role.orEmpty()
+            )
             repository.upsertTodayHealthLog(
                 journeyId = journey.id,
                 memberUids = journey.memberUids,
@@ -510,6 +529,22 @@ class GarbhaViewModel(
             )
             res.onSuccess { _toastMessage.value = "Milestone memory treasured together." }
                 .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not save milestone." }
+        }
+    }
+
+    fun toggleMilestoneDone(milestone: MilestoneNote) {
+        val journey = currentJourney() ?: return
+        val profile = currentProfile()
+        val nextDone = !milestone.completed
+        viewModelScope.launch {
+            val res = repository.toggleMilestoneCompleted(
+                journeyId = journey.id,
+                milestoneId = milestone.id,
+                completed = nextDone,
+                completedByName = profile?.displayName.orEmpty(),
+                completedByRole = profile?.role.orEmpty()
+            )
+            res.onFailure { _toastMessage.value = it.localizedMessage ?: "Could not update milestone." }
         }
     }
 
@@ -623,19 +658,31 @@ class GarbhaViewModel(
 
     // --- HUSBAND CARE & PREPARATION CHECKLIST ---
 
-    fun addPartnerTask(title: String, category: PartnerTaskCategory, note: String) {
+    fun addPartnerTask(
+        title: String,
+        category: PartnerTaskCategory,
+        note: String,
+        assignee: TaskAssignee = TaskAssignee.BOTH
+    ) {
         val journey = currentJourney() ?: return
         viewModelScope.launch {
-            val res = repository.addPartnerTask(journey.id, journey.memberUids, title, category, note)
-            res.onSuccess { _toastMessage.value = "Added to Pita's Care Checklist." }
+            val res = repository.addPartnerTask(journey.id, journey.memberUids, title, category, note, assignee)
+            res.onSuccess { _toastMessage.value = "Shared task synced for Maa & Pita." }
                 .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not add checklist item." }
         }
     }
 
     fun togglePartnerTask(task: PartnerCareTask) {
         val journey = currentJourney() ?: return
+        val profile = currentProfile()
         viewModelScope.launch {
-            repository.togglePartnerTaskCompleted(journey.id, task.id, !task.completed)
+            repository.togglePartnerTaskCompleted(
+                journeyId = journey.id,
+                taskId = task.id,
+                completed = !task.completed,
+                completedByName = profile?.displayName.orEmpty(),
+                completedByRole = profile?.role.orEmpty()
+            )
         }
     }
 
@@ -643,6 +690,62 @@ class GarbhaViewModel(
         val journey = currentJourney() ?: return
         viewModelScope.launch {
             repository.deletePartnerTask(journey.id, taskId)
+        }
+    }
+
+    // --- FETAL KICK COUNTER SESSIONS ---
+
+    fun saveKickSession(
+        startedAtMillis: Long,
+        endedAtMillis: Long,
+        durationSeconds: Long,
+        kickCount: Int,
+        kickTimestampsMillis: List<Long>,
+        strength: KickStrength,
+        note: String
+    ) {
+        val journey = currentJourney() ?: return
+        val profile = currentProfile()
+        val existing = todayHealthLog()
+        val safeKicks = kickCount.coerceIn(1, 200)
+        viewModelScope.launch {
+            val res = repository.saveKickSession(
+                journeyId = journey.id,
+                memberUids = journey.memberUids,
+                dateKey = todayDateKey(),
+                startedAtMillis = startedAtMillis,
+                endedAtMillis = endedAtMillis,
+                durationSeconds = durationSeconds,
+                kickCount = safeKicks,
+                kickTimestampsMillis = kickTimestampsMillis,
+                strength = strength,
+                note = note,
+                recordedByName = profile?.displayName ?: "Maa"
+            )
+            res.onSuccess {
+                val nextDailyKicks = ((existing?.kickCount ?: 0L) + safeKicks).coerceIn(0L, 300L)
+                repository.upsertTodayHealthLog(
+                    journeyId = journey.id,
+                    memberUids = journey.memberUids,
+                    existingLog = existing,
+                    waterGlasses = existing?.waterGlasses ?: 0L,
+                    kickCount = nextDailyKicks,
+                    sleepHours = existing?.sleepHours ?: 7.5,
+                    mood = existing?.parsedMood() ?: MaternalMood.SERENE,
+                    vitaminsTaken = existing?.vitaminsTaken ?: false,
+                    screenFreeMinutes = existing?.screenFreeMinutes ?: 0L
+                )
+                _toastMessage.value = "Saved kick session ($safeKicks kicks) to your shared log."
+            }.onFailure { err ->
+                _toastMessage.value = err.localizedMessage ?: "Could not save kick session."
+            }
+        }
+    }
+
+    fun deleteKickSession(sessionId: String) {
+        val journey = currentJourney() ?: return
+        viewModelScope.launch {
+            repository.deleteKickSession(journey.id, sessionId)
         }
     }
 

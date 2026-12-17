@@ -6,6 +6,8 @@ import com.example.data.model.CalmSoundCue
 import com.example.data.model.CareReminder
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
+import com.example.data.model.KickSession
+import com.example.data.model.KickStrength
 import com.example.data.model.MaternalMood
 import com.example.data.model.MilestoneCategory
 import com.example.data.model.MilestoneNote
@@ -17,6 +19,7 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
+import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.todayDateKey
 import com.google.firebase.Firebase
@@ -200,6 +203,23 @@ class GarbhaRepository(
         )
     }
 
+    fun observeKickSessions(journeyId: String, currentUserId: String): Flow<List<KickSession>> = flow {
+        val path = "journeys/$journeyId/kick_sessions"
+        emitAll(
+            db.collection("journeys").document(journeyId).collection("kick_sessions")
+                .whereArrayContains("memberUids", currentUserId)
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(KickSession::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .sortedByDescending { it.startedAtMillis }
+                }
+                .catch { error ->
+                    logStreamErrorIfActive(error, OperationType.LIST, path, currentUserId)
+                    throw error
+                }
+        )
+    }
+
     private fun logStreamErrorIfActive(
         error: Throwable,
         operationType: OperationType,
@@ -294,10 +314,11 @@ class GarbhaRepository(
                 ).await()
             }
 
-            // Seed starter daily care reminders, prenatal tablets & husband care checklist
+            // Seed starter daily care reminders, prenatal tablets, joint tasks & shared milestones
             seedStarterReminders(journeyId, listOf(uid), uid)
             seedStarterTablets(journeyId, listOf(uid), uid)
             seedStarterPartnerTasks(journeyId, listOf(uid), uid)
+            seedStarterMilestones(journeyId, listOf(uid), uid, cleanName, role)
 
             Result.success(journeyId)
         } catch (e: CancellationException) {
@@ -400,17 +421,18 @@ class GarbhaRepository(
         creatorUid: String
     ) {
         val starters = listOf(
-            Triple("Bring warm saffron milk or soaked almonds", PartnerTaskCategory.DAILY_CARE, "A gentle daily nourishment gesture"),
-            Triple("10-min gentle foot & lower-back massage", PartnerTaskCategory.DAILY_CARE, "Helps relieve swelling and invite deep sleep"),
-            Triple("Unplugged 15-min evening walk together", PartnerTaskCategory.DAILY_CARE, "Leave phones aside and talk to baby"),
-            Triple("Keep scan file, reports & ID ready for OB visit", PartnerTaskCategory.DOCTOR_PREP, "One calm folder for every checkup"),
-            Triple("Pack Maa's soft cotton gowns & slip-on slippers", PartnerTaskCategory.HOSPITAL_BAG, "Ready in advance for stress-free arrival"),
-            Triple("Pack baby swaddles, caps & soft mittens", PartnerTaskCategory.HOSPITAL_BAG, "Pre-washed in gentle baby detergent"),
-            Triple("Whisper a loving blessing to baby tonight", PartnerTaskCategory.SURPRISE, "Baby recognizes Pita's soothing voice")
+            Triple("Bring warm saffron milk or soaked almonds", PartnerTaskCategory.DAILY_CARE, Pair("A gentle daily nourishment gesture", TaskAssignee.FATHER)),
+            Triple("10-min gentle foot & lower-back massage", PartnerTaskCategory.DAILY_CARE, Pair("Helps relieve swelling and invite deep sleep", TaskAssignee.FATHER)),
+            Triple("Unplugged 15-min evening walk together", PartnerTaskCategory.DAILY_CARE, Pair("Leave phones aside and talk to baby", TaskAssignee.BOTH)),
+            Triple("Keep scan file, reports & ID ready for OB visit", PartnerTaskCategory.DOCTOR_PREP, Pair("One calm folder for every checkup", TaskAssignee.BOTH)),
+            Triple("Pack Maa's soft cotton gowns & slip-on slippers", PartnerTaskCategory.HOSPITAL_BAG, Pair("Ready in advance for stress-free arrival", TaskAssignee.BOTH)),
+            Triple("Pack baby swaddles, caps & soft mittens", PartnerTaskCategory.HOSPITAL_BAG, Pair("Pre-washed in gentle baby detergent", TaskAssignee.BOTH)),
+            Triple("Whisper a loving blessing to baby tonight", PartnerTaskCategory.SURPRISE, Pair("Baby recognizes Pita's soothing voice", TaskAssignee.FATHER))
         )
         val batch = db.batch()
         val colRef = db.collection("journeys").document(journeyId).collection("partner_tasks")
-        for ((title, category, note) in starters) {
+        for ((title, category, detail) in starters) {
+            val (note, assignee) = detail
             val docRef = colRef.document()
             batch.set(
                 docRef,
@@ -421,7 +443,51 @@ class GarbhaRepository(
                     "category" to category.name,
                     "note" to note,
                     "completed" to false,
+                    "assignee" to assignee.name,
+                    "completedByName" to "",
+                    "completedByRole" to "",
                     "createdByUid" to creatorUid,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+        }
+        batch.commit().await()
+    }
+
+    private suspend fun seedStarterMilestones(
+        journeyId: String,
+        memberUids: List<String>,
+        creatorUid: String,
+        creatorName: String,
+        creatorRole: ParentRole
+    ) {
+        data class StarterMilestone(val title: String, val content: String, val week: Long, val category: MilestoneCategory)
+        val starters = listOf(
+            StarterMilestone("First Heartbeat & Early Ultrasound", "Listening to baby's first steady heartbeat together.", 8L, MilestoneCategory.SCAN),
+            StarterMilestone("First Baby Kick Felt Together", "Sharing that magical moment when both Maa & Pita feel baby move.", 20L, MilestoneCategory.FIRST_KICK),
+            StarterMilestone("20-Week Anomaly Scan & Growth Check", "Reviewing baby's growth and thanking our care team together.", 20L, MilestoneCategory.SCAN),
+            StarterMilestone("Hospital Bag & Birth Plan Ready", "Both parents aligned on birth wishes, hospital route, and packed essentials.", 34L, MilestoneCategory.PARTNER)
+        )
+        val batch = db.batch()
+        val colRef = db.collection("journeys").document(journeyId).collection("milestones")
+        for (m in starters) {
+            val docRef = colRef.document()
+            batch.set(
+                docRef,
+                mapOf(
+                    "journeyId" to journeyId,
+                    "memberUids" to memberUids,
+                    "title" to m.title,
+                    "content" to m.content,
+                    "pregnancyWeek" to m.week,
+                    "category" to m.category.name,
+                    "authorUid" to creatorUid,
+                    "authorName" to creatorName,
+                    "authorRole" to creatorRole.name,
+                    "completed" to false,
+                    "completedByName" to "",
+                    "completedByRole" to "",
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -523,7 +589,7 @@ class GarbhaRepository(
         return try {
             val uid = requireUserId()
             if (currentMembers.size < 2 || uid !in currentMembers) return Result.success(Unit)
-            val subcollections = listOf("health_logs", "reminders", "appointments", "milestones", "tablets", "partner_tasks")
+            val subcollections = listOf("health_logs", "reminders", "appointments", "milestones", "tablets", "partner_tasks", "kick_sessions")
             val batch = db.batch()
             var hasChanges = false
             for (sub in subcollections) {
@@ -783,18 +849,24 @@ class GarbhaRepository(
     suspend fun toggleReminderCompletedToday(
         journeyId: String,
         reminderId: String,
-        currentlyCompleted: Boolean
+        currentlyCompleted: Boolean,
+        completedByName: String = "",
+        completedByRole: String = ""
     ): Result<Unit> {
         val path = "journeys/$journeyId/reminders/$reminderId"
         return try {
             requireUserId()
             require(reminderId.isNotBlank())
             val newDate = if (currentlyCompleted) "" else todayDateKey()
+            val safeName = if (currentlyCompleted) "" else completedByName.trim().take(50)
+            val safeRole = if (currentlyCompleted) "" else completedByRole.takeIf { it == "MOTHER" || it == "FATHER" }.orEmpty()
             db.collection("journeys").document(journeyId)
                 .collection("reminders").document(reminderId)
                 .update(
                     mapOf(
                         "lastCompletedDate" to newDate,
+                        "completedByName" to safeName,
+                        "completedByRole" to safeRole,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
@@ -965,6 +1037,9 @@ class GarbhaRepository(
                     "authorUid" to uid,
                     "authorName" to authorName.trim().take(50).ifBlank { authorRole.sanskritTitle },
                     "authorRole" to authorRole.name,
+                    "completed" to false,
+                    "completedByName" to "",
+                    "completedByRole" to "",
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -974,6 +1049,38 @@ class GarbhaRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleMilestoneCompleted(
+        journeyId: String,
+        milestoneId: String,
+        completed: Boolean,
+        completedByName: String,
+        completedByRole: String
+    ): Result<Unit> {
+        val path = "journeys/$journeyId/milestones/$milestoneId"
+        return try {
+            requireUserId()
+            require(milestoneId.isNotBlank())
+            val safeName = if (completed) completedByName.trim().take(50) else ""
+            val safeRole = if (completed) completedByRole.takeIf { it == "MOTHER" || it == "FATHER" }.orEmpty() else ""
+            db.collection("journeys").document(journeyId)
+                .collection("milestones").document(milestoneId)
+                .update(
+                    mapOf(
+                        "completed" to completed,
+                        "completedByName" to safeName,
+                        "completedByRole" to safeRole,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }
@@ -1160,7 +1267,8 @@ class GarbhaRepository(
         memberUids: List<String>,
         title: String,
         category: PartnerTaskCategory,
-        note: String
+        note: String,
+        assignee: TaskAssignee = TaskAssignee.BOTH
     ): Result<String> {
         var path = "journeys/$journeyId/partner_tasks"
         return try {
@@ -1177,6 +1285,9 @@ class GarbhaRepository(
                     "category" to category.name,
                     "note" to note.trim().take(200),
                     "completed" to false,
+                    "assignee" to assignee.name,
+                    "completedByName" to "",
+                    "completedByRole" to "",
                     "createdByUid" to uid,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -1194,16 +1305,22 @@ class GarbhaRepository(
     suspend fun togglePartnerTaskCompleted(
         journeyId: String,
         taskId: String,
-        completed: Boolean
+        completed: Boolean,
+        completedByName: String = "",
+        completedByRole: String = ""
     ): Result<Unit> {
         val path = "journeys/$journeyId/partner_tasks/$taskId"
         return try {
             requireUserId()
+            val safeName = if (completed) completedByName.trim().take(50) else ""
+            val safeRole = if (completed) completedByRole.takeIf { it == "MOTHER" || it == "FATHER" }.orEmpty() else ""
             db.collection("journeys").document(journeyId)
                 .collection("partner_tasks").document(taskId)
                 .update(
                     mapOf(
                         "completed" to completed,
+                        "completedByName" to safeName,
+                        "completedByRole" to safeRole,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
@@ -1222,6 +1339,74 @@ class GarbhaRepository(
             requireUserId()
             db.collection("journeys").document(journeyId)
                 .collection("partner_tasks").document(taskId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- FETAL KICK COUNTER SESSIONS ---
+
+    suspend fun saveKickSession(
+        journeyId: String,
+        memberUids: List<String>,
+        dateKey: String,
+        startedAtMillis: Long,
+        endedAtMillis: Long,
+        durationSeconds: Long,
+        kickCount: Int,
+        kickTimestampsMillis: List<Long>,
+        strength: KickStrength,
+        note: String,
+        recordedByName: String
+    ): Result<String> {
+        var path = "journeys/$journeyId/kick_sessions"
+        return try {
+            val uid = requireUserId()
+            val safeKickCount = kickCount.coerceIn(1, 200)
+            val safeStart = startedAtMillis.coerceAtLeast(0L)
+            val safeEnd = endedAtMillis.coerceAtLeast(safeStart)
+            val safeDuration = durationSeconds.coerceIn(0L, 14400L)
+            val safeTimestamps = kickTimestampsMillis.take(200)
+            val docRef = db.collection("journeys").document(journeyId).collection("kick_sessions").document()
+            path = docRef.path
+            docRef.set(
+                mapOf(
+                    "journeyId" to journeyId,
+                    "memberUids" to memberUids,
+                    "dateKey" to dateKey.trim().take(10),
+                    "startedAtMillis" to safeStart,
+                    "endedAtMillis" to safeEnd,
+                    "durationSeconds" to safeDuration,
+                    "kickCount" to safeKickCount.toLong(),
+                    "kickTimestampsMillis" to safeTimestamps,
+                    "targetReached" to (safeKickCount >= 10),
+                    "strength" to strength.name,
+                    "note" to note.trim().take(200),
+                    "recordedByUid" to uid,
+                    "recordedByName" to recordedByName.trim().take(50),
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(docRef.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteKickSession(journeyId: String, sessionId: String): Result<Unit> {
+        val path = "journeys/$journeyId/kick_sessions/$sessionId"
+        return try {
+            requireUserId()
+            db.collection("journeys").document(journeyId)
+                .collection("kick_sessions").document(sessionId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

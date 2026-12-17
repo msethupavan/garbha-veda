@@ -100,6 +100,28 @@ enum class PartnerTaskCategory(val label: String) {
     }
 }
 
+enum class TaskAssignee(val label: String, val shortLabel: String) {
+    BOTH("Together (Maa & Pita)", "Together"),
+    MOTHER("Mother (Maa)", "Maa"),
+    FATHER("Father (Pita)", "Pita");
+
+    companion object {
+        fun fromRaw(raw: String?): TaskAssignee =
+            entries.firstOrNull { it.name == raw } ?: BOTH
+    }
+}
+
+enum class KickStrength(val label: String, val subtitle: String) {
+    GENTLE("Gentle Flutter", "Soft butterfly or ripple sensation"),
+    STEADY("Steady Rhythm", "Clear, rhythmic kicks or rolls"),
+    LIVELY("Lively & Strong", "Energetic stretches and strong kicks");
+
+    companion object {
+        fun fromRaw(raw: String?): KickStrength =
+            entries.firstOrNull { it.name == raw } ?: STEADY
+    }
+}
+
 @Keep
 @IgnoreExtraProperties
 data class UserProfile(
@@ -210,6 +232,8 @@ data class CareReminder(
     val minuteOfHour: Long = 0L,
     val category: String = ReminderCategory.MINDFUL.name,
     val lastCompletedDate: String = "",
+    val completedByName: String = "",
+    val completedByRole: String = "",
     val soundCue: String = CalmSoundCue.CHIMES.name,
     val enabled: Boolean = true,
     val createdByUid: String = "",
@@ -253,6 +277,9 @@ data class MilestoneNote(
     val authorUid: String = "",
     val authorName: String = "",
     val authorRole: String = ParentRole.MOTHER.name,
+    val completed: Boolean = false,
+    val completedByName: String = "",
+    val completedByRole: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -295,11 +322,38 @@ data class PartnerCareTask(
     val category: String = PartnerTaskCategory.DAILY_CARE.name,
     val note: String = "",
     val completed: Boolean = false,
+    val assignee: String = TaskAssignee.BOTH.name,
+    val completedByName: String = "",
+    val completedByRole: String = "",
     val createdByUid: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun parsedCategory(): PartnerTaskCategory = PartnerTaskCategory.fromRaw(category)
+    fun parsedAssignee(): TaskAssignee = TaskAssignee.fromRaw(assignee)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class KickSession(
+    @DocumentId val id: String = "",
+    val journeyId: String = "",
+    val memberUids: List<String> = emptyList(),
+    val dateKey: String = todayDateKey(),
+    val startedAtMillis: Long = 0L,
+    val endedAtMillis: Long = 0L,
+    val durationSeconds: Long = 0L,
+    val kickCount: Long = 0L,
+    val kickTimestampsMillis: List<Long> = emptyList(),
+    val targetReached: Boolean = false,
+    val strength: String = KickStrength.STEADY.name,
+    val note: String = "",
+    val recordedByUid: String = "",
+    val recordedByName: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun parsedStrength(): KickStrength = KickStrength.fromRaw(strength)
 }
 
 fun todayDateKey(): String {

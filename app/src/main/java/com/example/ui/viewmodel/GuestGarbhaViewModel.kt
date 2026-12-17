@@ -7,6 +7,8 @@ import com.example.data.model.CalmSoundCue
 import com.example.data.model.CareReminder
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
+import com.example.data.model.KickSession
+import com.example.data.model.KickStrength
 import com.example.data.model.MaternalMood
 import com.example.data.model.MilestoneCategory
 import com.example.data.model.MilestoneNote
@@ -17,6 +19,7 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
+import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.defaultDueDateEpochDay
 import com.example.data.model.todayDateKey
@@ -52,7 +55,7 @@ class GuestGarbhaViewModel(
     private val _appointments = MutableStateFlow(store?.loadAppointments() ?: emptyList())
     val appointments: StateFlow<List<DoctorAppointment>> = _appointments.asStateFlow()
 
-    private val _milestones = MutableStateFlow(store?.loadMilestones() ?: emptyList())
+    private val _milestones = MutableStateFlow(store?.loadMilestones() ?: defaultMilestones())
     val milestones: StateFlow<List<MilestoneNote>> = _milestones.asStateFlow()
 
     private val _tablets = MutableStateFlow(store?.loadTablets() ?: defaultTablets())
@@ -60,6 +63,9 @@ class GuestGarbhaViewModel(
 
     private val _partnerTasks = MutableStateFlow(store?.loadPartnerTasks() ?: defaultPartnerTasks())
     val partnerTasks: StateFlow<List<PartnerCareTask>> = _partnerTasks.asStateFlow()
+
+    private val _kickSessions = MutableStateFlow(store?.loadKickSessions() ?: emptyList())
+    val kickSessions: StateFlow<List<KickSession>> = _kickSessions.asStateFlow()
 
     private val _sanctuaryTimer = MutableStateFlow(SanctuaryTimerState())
     val sanctuaryTimer: StateFlow<SanctuaryTimerState> = _sanctuaryTimer.asStateFlow()
@@ -104,9 +110,10 @@ class GuestGarbhaViewModel(
         _healthLogs.value = emptyList()
         _reminders.value = defaultReminders()
         _appointments.value = emptyList()
-        _milestones.value = emptyList()
+        _milestones.value = defaultMilestones()
         _tablets.value = defaultTablets()
         _partnerTasks.value = defaultPartnerTasks()
+        _kickSessions.value = emptyList()
         _toastMessage.value = "Local Guest data cleared on this device."
     }
 
@@ -229,8 +236,16 @@ class GuestGarbhaViewModel(
     fun toggleReminderDone(reminder: CareReminder) {
         val wasDone = reminder.completedToday()
         val nextDate = if (wasDone) "" else todayDateKey()
+        val byName = if (wasDone) "" else _profile.value.displayName
+        val byRole = if (wasDone) "" else _profile.value.role
         val updated = _reminders.value.map {
-            if (it.id == reminder.id) it.copy(lastCompletedDate = nextDate) else it
+            if (it.id == reminder.id) {
+                it.copy(
+                    lastCompletedDate = nextDate,
+                    completedByName = byName,
+                    completedByRole = byRole
+                )
+            } else it
         }
         _reminders.value = updated
         store?.saveReminders(updated)
@@ -315,6 +330,23 @@ class GuestGarbhaViewModel(
         _milestones.value = updated
         store?.saveMilestones(updated)
         _toastMessage.value = "Milestone memory saved."
+    }
+
+    fun toggleMilestoneDone(milestone: MilestoneNote) {
+        val nextDone = !milestone.completed
+        val byName = if (nextDone) _profile.value.displayName else ""
+        val byRole = if (nextDone) _profile.value.role else ""
+        val updated = _milestones.value.map {
+            if (it.id == milestone.id) {
+                it.copy(
+                    completed = nextDone,
+                    completedByName = byName,
+                    completedByRole = byRole
+                )
+            } else it
+        }
+        _milestones.value = updated
+        store?.saveMilestones(updated)
     }
 
     fun deleteMilestone(milestoneId: String) {
@@ -418,24 +450,39 @@ class GuestGarbhaViewModel(
         store?.saveTablets(updated)
     }
 
-    fun addPartnerTask(title: String, category: PartnerTaskCategory, note: String) {
+    fun addPartnerTask(
+        title: String,
+        category: PartnerTaskCategory,
+        note: String,
+        assignee: TaskAssignee = TaskAssignee.BOTH
+    ) {
         val next = PartnerCareTask(
             id = "g_pt_${UUID.randomUUID()}",
             journeyId = "guest_local",
             title = title.trim().take(100),
             category = category.name,
             note = note.trim().take(200),
-            completed = false
+            completed = false,
+            assignee = assignee.name
         )
         val updated = listOf(next) + _partnerTasks.value
         _partnerTasks.value = updated
         store?.savePartnerTasks(updated)
-        _toastMessage.value = "Added to Pita's Care Checklist."
+        _toastMessage.value = "Added to shared checklist."
     }
 
     fun togglePartnerTask(task: PartnerCareTask) {
+        val nextDone = !task.completed
+        val byName = if (nextDone) _profile.value.displayName else ""
+        val byRole = if (nextDone) _profile.value.role else ""
         val updated = _partnerTasks.value.map {
-            if (it.id == task.id) it.copy(completed = !it.completed) else it
+            if (it.id == task.id) {
+                it.copy(
+                    completed = nextDone,
+                    completedByName = byName,
+                    completedByRole = byRole
+                )
+            } else it
         }.sortedWith(compareBy<PartnerCareTask> { it.completed }.thenBy { it.category })
         _partnerTasks.value = updated
         store?.savePartnerTasks(updated)
@@ -445,6 +492,49 @@ class GuestGarbhaViewModel(
         val updated = _partnerTasks.value.filterNot { it.id == taskId }
         _partnerTasks.value = updated
         store?.savePartnerTasks(updated)
+    }
+
+    fun saveKickSession(
+        startedAtMillis: Long,
+        endedAtMillis: Long,
+        durationSeconds: Long,
+        kickCount: Int,
+        kickTimestampsMillis: List<Long>,
+        strength: KickStrength,
+        note: String
+    ) {
+        val safeKicks = kickCount.coerceIn(1, 200)
+        val safeStart = startedAtMillis.coerceAtLeast(0L)
+        val safeEnd = endedAtMillis.coerceAtLeast(safeStart)
+        val session = KickSession(
+            id = "g_kick_${UUID.randomUUID()}",
+            journeyId = "guest_local",
+            memberUids = listOf("guest"),
+            dateKey = todayDateKey(),
+            startedAtMillis = safeStart,
+            endedAtMillis = safeEnd,
+            durationSeconds = durationSeconds.coerceIn(0L, 14400L),
+            kickCount = safeKicks.toLong(),
+            kickTimestampsMillis = kickTimestampsMillis.take(200),
+            targetReached = safeKicks >= 10,
+            strength = strength.name,
+            note = note.trim().take(200),
+            recordedByUid = "guest",
+            recordedByName = _profile.value.displayName
+        )
+        val updated = (listOf(session) + _kickSessions.value).sortedByDescending { it.startedAtMillis }
+        _kickSessions.value = updated
+        store?.saveKickSessions(updated)
+        updateTodayLog { log ->
+            log.copy(kickCount = (log.kickCount + safeKicks).coerceIn(0L, 300L))
+        }
+        _toastMessage.value = "Saved kick session ($safeKicks kicks) to history."
+    }
+
+    fun deleteKickSession(sessionId: String) {
+        val updated = _kickSessions.value.filterNot { it.id == sessionId }
+        _kickSessions.value = updated
+        store?.saveKickSessions(updated)
     }
 
     fun selectSanctuaryMinutes(minutes: Int) {
@@ -681,6 +771,58 @@ class GuestGarbhaViewModel(
                 title = "Whisper a loving blessing to baby tonight",
                 category = PartnerTaskCategory.SURPRISE.name,
                 note = "Baby recognizes Pita's soothing voice",
+                completed = false,
+                assignee = TaskAssignee.FATHER.name
+            )
+        )
+
+        private fun defaultMilestones() = listOf(
+            MilestoneNote(
+                id = "g_ms_1",
+                journeyId = "guest_local",
+                title = "First Heartbeat & Early Ultrasound",
+                content = "Listening to baby's steady heartbeat together for the very first time.",
+                pregnancyWeek = 8L,
+                category = MilestoneCategory.SCAN.name,
+                authorUid = "guest",
+                authorName = "Maa & Pita",
+                authorRole = ParentRole.MOTHER.name,
+                completed = false
+            ),
+            MilestoneNote(
+                id = "g_ms_2",
+                journeyId = "guest_local",
+                title = "First Baby Kick Felt Together",
+                content = "Celebrating the first gentle flutter felt by both parents.",
+                pregnancyWeek = 20L,
+                category = MilestoneCategory.FIRST_KICK.name,
+                authorUid = "guest",
+                authorName = "Maa & Pita",
+                authorRole = ParentRole.MOTHER.name,
+                completed = false
+            ),
+            MilestoneNote(
+                id = "g_ms_3",
+                journeyId = "guest_local",
+                title = "20-Week Anomaly Scan & Growth Check",
+                content = "Reviewing baby's growth milestone and blessings together.",
+                pregnancyWeek = 20L,
+                category = MilestoneCategory.SCAN.name,
+                authorUid = "guest",
+                authorName = "Maa & Pita",
+                authorRole = ParentRole.MOTHER.name,
+                completed = false
+            ),
+            MilestoneNote(
+                id = "g_ms_4",
+                journeyId = "guest_local",
+                title = "Hospital Bag & Birth Plan Ready",
+                content = "Aligned on birth wishes, clinic route, and baby's homecoming essentials.",
+                pregnancyWeek = 34L,
+                category = MilestoneCategory.PARTNER.name,
+                authorUid = "guest",
+                authorName = "Maa & Pita",
+                authorRole = ParentRole.FATHER.name,
                 completed = false
             )
         )

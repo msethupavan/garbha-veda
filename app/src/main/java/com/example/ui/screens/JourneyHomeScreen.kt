@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -84,10 +86,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AyurvedicDietCatalog
+import com.example.data.model.CareReminder
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.MaternalMood
+import com.example.data.model.MilestoneNote
 import com.example.data.model.PartnerCareTask
+import com.example.data.model.PranayamaCatalog
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.UserProfile
@@ -108,6 +113,8 @@ fun JourneyHomeScreen(
     todayLog: DailyHealthLog?,
     tablets: List<PrenatalTablet>,
     partnerTasks: List<PartnerCareTask>,
+    reminders: List<CareReminder>,
+    milestones: List<MilestoneNote>,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
     onAdjustWater: (Int) -> Unit,
@@ -117,6 +124,9 @@ fun JourneyHomeScreen(
     onUpdateVitals: (Double, Double?, String?) -> Unit,
     onSendBlessing: (String) -> Unit,
     onOpenSanctuary: () -> Unit,
+    onOpenPranayama: () -> Unit,
+    onOpenSharedSync: () -> Unit,
+    onOpenKickCounter: () -> Unit,
     onOpenTablets: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenPartnerChecklist: () -> Unit,
@@ -177,6 +187,90 @@ fun JourneyHomeScreen(
                         showBlessingDialog = true
                     }
                 )
+            }
+
+            // 2b. Shared Milestones & Daily Tasks Live Sync Shortcut
+            item {
+                val dailyDone = reminders.count { it.completedToday() } + tablets.count { it.takenToday() }
+                val dailyTotal = reminders.size + tablets.size
+                val jointDone = partnerTasks.count { it.completed }
+                val msDone = milestones.count { it.completed }
+                val isPairedLive = !isGuestMode && journey.partnerConnected()
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable {
+                            haptics.softBlossomTap(profile.warmHapticsEnabled)
+                            onOpenSharedSync()
+                        }
+                        .testTag("home_shared_sync_shortcut"),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Sync,
+                                contentDescription = "Shared milestone and daily task sync",
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = strings.togetherSyncTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            Text(
+                                text = "Daily $dailyDone/$dailyTotal • Joint $jointDone/${partnerTasks.size} • Milestones $msDone/${milestones.size}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                            Text(
+                                text = if (isPairedLive) {
+                                    "Live sync active for Maa & Pita"
+                                } else if (isGuestMode) {
+                                    "Tap to view joint board • Sign in for live partner sync"
+                                } else {
+                                    "Tap to check off together & share code ${journey.inviteCode}"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Open shared milestone and daily task sync",
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
             }
 
             // 3. Graphic Week-by-Week Baby Growth Card
@@ -284,14 +378,21 @@ fun JourneyHomeScreen(
 
                     // Warm-Haptic Baby Kick Counter Card
                     Card(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                onOpenKickCounter()
+                            }
+                            .testTag("baby_kicks_card"),
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -313,12 +414,19 @@ fun JourneyHomeScreen(
                                     onRecordKick()
                                 },
                                 shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .height(40.dp)
-                                    .testTag("record_kick_button")
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier.testTag("record_kick_button")
                             ) {
                                 Text(strings.feelAKick, style = MaterialTheme.typography.labelLarge)
+                            }
+                            TextButton(
+                                onClick = {
+                                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                    onOpenKickCounter()
+                                },
+                                modifier = Modifier.testTag("open_kick_counter_home_button")
+                            ) {
+                                Text(strings.openKickCounter, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -459,6 +567,68 @@ fun JourneyHomeScreen(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "Open sanctuary",
                             tint = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
+                }
+            }
+
+            // Dedicated Pranayama & Mindful Breathing Quick Card
+            item {
+                val homeTrimester = remember(actualWeek) { journey.trimester(actualWeek) }
+                val suggestedPranayama = remember(homeTrimester) {
+                    PranayamaCatalog.recommendedForTrimester(homeTrimester)
+                }
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable {
+                            haptics.breathWave(profile.warmHapticsEnabled)
+                            onOpenPranayama()
+                        }
+                        .testTag("home_pranayama_shortcut"),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Air,
+                                contentDescription = "Pranayama and mindful breathing",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.pranayamaShortcut,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "${suggestedPranayama.title} (${suggestedPranayama.rhythmBadge}) • Calming visual timers",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Open pranayama session",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }

@@ -22,8 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -67,6 +69,7 @@ fun MilestonesScreen(
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
     onAddMilestone: (String, String, Int, MilestoneCategory) -> Unit,
+    onToggleMilestoneDone: (MilestoneNote) -> Unit,
     onDeleteMilestone: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -172,6 +175,15 @@ fun MilestonesScreen(
                 items(visibleNotes, key = { it.id }) { note ->
                     MilestoneTimelineCard(
                         note = note,
+                        onToggleDone = {
+                            if (!note.completed) {
+                                haptics.lotusShimmer(profile.warmHapticsEnabled)
+                                soundEngine.playRagaNote(5, profile.calmSoundEnabled)
+                            } else {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                            }
+                            onToggleMilestoneDone(note)
+                        },
                         onDelete = { onDeleteMilestone(note.id) }
                     )
                 }
@@ -211,12 +223,19 @@ fun MilestonesScreen(
 @Composable
 private fun MilestoneTimelineCard(
     note: MilestoneNote,
+    onToggleDone: () -> Unit,
     onDelete: () -> Unit
 ) {
     val isMother = note.parsedAuthorRole() == ParentRole.MOTHER
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        colors = CardDefaults.cardColors(
+            containerColor = if (note.completed) {
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            }
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -228,7 +247,22 @@ private fun MilestoneTimelineCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onToggleDone,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("toggle_milestone_note_${note.id}")
+                    ) {
+                        Icon(
+                            imageVector = if (note.completed) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                            contentDescription = if (note.completed) "Mark milestone pending" else "Mark milestone celebrated",
+                            tint = if (note.completed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                        )
+                    }
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(50)
@@ -276,20 +310,43 @@ private fun MilestoneTimelineCard(
             )
 
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Favorite,
-                    contentDescription = null,
-                    tint = if (isMother) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Written by ${note.authorName} (${note.parsedAuthorRole().sanskritTitle})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Favorite,
+                        contentDescription = null,
+                        tint = if (isMother) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "Written by ${note.authorName} (${note.parsedAuthorRole().sanskritTitle})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (note.completed) {
+                    val celebLabel = if (note.completedByName.isNotBlank()) {
+                        val roleTitle = if (note.completedByRole.isNotBlank()) ParentRole.fromRaw(note.completedByRole).sanskritTitle else ""
+                        if (roleTitle.isNotBlank()) "Celebrated • $roleTitle" else "Celebrated"
+                    } else "Celebrated"
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondary,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = celebLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
         }
     }

@@ -78,6 +78,8 @@ import com.example.data.model.CalmSoundCue
 import com.example.data.model.CareReminder
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
+import com.example.data.model.KickSession
+import com.example.data.model.KickStrength
 import com.example.data.model.MaternalMood
 import com.example.data.model.MilestoneCategory
 import com.example.data.model.MilestoneNote
@@ -87,6 +89,7 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
+import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.defaultDueDateEpochDay
 import com.example.data.model.todayDateKey
@@ -103,6 +106,7 @@ import com.example.ui.screens.CareSection
 import com.example.ui.screens.DimEyesRestOverlay
 import com.example.ui.screens.JourneyHomeScreen
 import com.example.ui.screens.MilestonesScreen
+import com.example.ui.screens.PlaySanctuaryMode
 import com.example.ui.screens.SanctuaryPlayScreen
 import com.example.ui.screens.WisdomScreen
 import com.example.ui.screens.WisdomTab
@@ -261,6 +265,7 @@ private fun GuestSanctuaryShell(
     val milestones by guestVm.milestones.collectAsStateWithLifecycle()
     val tablets by guestVm.tablets.collectAsStateWithLifecycle()
     val partnerTasks by guestVm.partnerTasks.collectAsStateWithLifecycle()
+    val kickSessions by guestVm.kickSessions.collectAsStateWithLifecycle()
     val timerState by guestVm.sanctuaryTimer.collectAsStateWithLifecycle()
     val toastMessage by guestVm.toastMessage.collectAsStateWithLifecycle()
 
@@ -268,6 +273,7 @@ private fun GuestSanctuaryShell(
         profile = profile,
         journey = journey,
         healthLogs = healthLogs,
+        kickSessions = kickSessions,
         tablets = tablets,
         partnerTasks = partnerTasks,
         reminders = reminders,
@@ -300,6 +306,8 @@ private fun GuestSanctuaryShell(
         onAddPartnerTask = guestVm::addPartnerTask,
         onTogglePartnerTask = guestVm::togglePartnerTask,
         onDeletePartnerTask = guestVm::deletePartnerTask,
+        onSaveKickSession = guestVm::saveKickSession,
+        onDeleteKickSession = guestVm::deleteKickSession,
         onAddReminder = guestVm::addReminder,
         onToggleReminderDone = guestVm::toggleReminderDone,
         onToggleReminderEnabled = guestVm::toggleReminderEnabled,
@@ -308,6 +316,7 @@ private fun GuestSanctuaryShell(
         onToggleAppointmentDone = guestVm::toggleAppointmentDone,
         onDeleteAppointment = guestVm::deleteAppointment,
         onAddMilestone = guestVm::addMilestone,
+        onToggleMilestoneDone = guestVm::toggleMilestoneDone,
         onDeleteMilestone = guestVm::deleteMilestone,
         onUpdateCalmPreferences = guestVm::updateCalmPreferences,
         onUpdateJourneyInfo = guestVm::updateJourneyInfo,
@@ -347,6 +356,7 @@ private fun AuthenticatedSanctuaryShell(
     val milestonesState by viewModel.milestonesState.collectAsStateWithLifecycle()
     val tabletsState by viewModel.tabletsState.collectAsStateWithLifecycle()
     val partnerTasksState by viewModel.partnerTasksState.collectAsStateWithLifecycle()
+    val kickSessionsState by viewModel.kickSessionsState.collectAsStateWithLifecycle()
     val timerState by viewModel.sanctuaryTimer.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
@@ -391,6 +401,7 @@ private fun AuthenticatedSanctuaryShell(
                     val healthLogs = (healthLogsState as? UiState.Success)?.data ?: emptyList()
                     val tablets = (tabletsState as? UiState.Success)?.data ?: emptyList()
                     val partnerTasks = (partnerTasksState as? UiState.Success)?.data ?: emptyList()
+                    val kickSessions = (kickSessionsState as? UiState.Success)?.data ?: emptyList()
                     val reminders = (remindersState as? UiState.Success)?.data ?: emptyList()
                     val appointments = (appointmentsState as? UiState.Success)?.data ?: emptyList()
                     val milestones = (milestonesState as? UiState.Success)?.data ?: emptyList()
@@ -399,6 +410,7 @@ private fun AuthenticatedSanctuaryShell(
                         profile = profile,
                         journey = journey,
                         healthLogs = healthLogs,
+                        kickSessions = kickSessions,
                         tablets = tablets,
                         partnerTasks = partnerTasks,
                         reminders = reminders,
@@ -431,6 +443,8 @@ private fun AuthenticatedSanctuaryShell(
                         onAddPartnerTask = viewModel::addPartnerTask,
                         onTogglePartnerTask = viewModel::togglePartnerTask,
                         onDeletePartnerTask = viewModel::deletePartnerTask,
+                        onSaveKickSession = viewModel::saveKickSession,
+                        onDeleteKickSession = viewModel::deleteKickSession,
                         onAddReminder = viewModel::addReminder,
                         onToggleReminderDone = viewModel::toggleReminderDone,
                         onToggleReminderEnabled = viewModel::toggleReminderEnabled,
@@ -439,6 +453,7 @@ private fun AuthenticatedSanctuaryShell(
                         onToggleAppointmentDone = viewModel::toggleAppointmentDone,
                         onDeleteAppointment = viewModel::deleteAppointment,
                         onAddMilestone = viewModel::addMilestone,
+                        onToggleMilestoneDone = viewModel::toggleMilestoneDone,
                         onDeleteMilestone = viewModel::deleteMilestone,
                         onUpdateCalmPreferences = viewModel::updateCalmPreferences,
                         onUpdateJourneyInfo = viewModel::updateJourneyInfo,
@@ -457,6 +472,7 @@ private fun SanctuaryScaffoldShell(
     profile: UserProfile,
     journey: PregnancyJourney,
     healthLogs: List<DailyHealthLog>,
+    kickSessions: List<KickSession>,
     tablets: List<PrenatalTablet>,
     partnerTasks: List<PartnerCareTask>,
     reminders: List<CareReminder>,
@@ -486,9 +502,11 @@ private fun SanctuaryScaffoldShell(
     onToggleTabletTaken: (PrenatalTablet) -> Unit,
     onToggleTabletReminder: (PrenatalTablet, Boolean) -> Unit,
     onDeleteTablet: (String) -> Unit,
-    onAddPartnerTask: (String, PartnerTaskCategory, String) -> Unit,
+    onAddPartnerTask: (String, PartnerTaskCategory, String, TaskAssignee) -> Unit,
     onTogglePartnerTask: (PartnerCareTask) -> Unit,
     onDeletePartnerTask: (String) -> Unit,
+    onSaveKickSession: (Long, Long, Long, Int, List<Long>, KickStrength, String) -> Unit,
+    onDeleteKickSession: (String) -> Unit,
     onAddReminder: (String, String, Int, Int, ReminderCategory, CalmSoundCue) -> Unit,
     onToggleReminderDone: (CareReminder) -> Unit,
     onToggleReminderEnabled: (CareReminder, Boolean) -> Unit,
@@ -497,6 +515,7 @@ private fun SanctuaryScaffoldShell(
     onToggleAppointmentDone: (DoctorAppointment) -> Unit,
     onDeleteAppointment: (String) -> Unit,
     onAddMilestone: (String, String, Int, MilestoneCategory) -> Unit,
+    onToggleMilestoneDone: (MilestoneNote) -> Unit,
     onDeleteMilestone: (String) -> Unit,
     onUpdateCalmPreferences: (Boolean, Boolean, Long) -> Unit,
     onUpdateJourneyInfo: (String, Long) -> Unit,
@@ -558,7 +577,8 @@ private fun SanctuaryScaffoldShell(
     }
 
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
-    var selectedCareSection by remember { mutableStateOf(CareSection.TABLETS) }
+    var selectedSanctuaryMode by remember { mutableStateOf(PlaySanctuaryMode.PRANAYAMA) }
+    var selectedCareSection by remember { mutableStateOf(CareSection.TOGETHER_SYNC) }
     var selectedWisdomTab by remember { mutableStateOf(WisdomTab.MANTRAS_AUDIO) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
@@ -730,6 +750,8 @@ private fun SanctuaryScaffoldShell(
                                 todayLog = todayLog,
                                 tablets = tablets,
                                 partnerTasks = partnerTasks,
+                                reminders = reminders,
+                                milestones = milestones,
                                 haptics = haptics,
                                 soundEngine = soundEngine,
                                 onAdjustWater = onAdjustWater,
@@ -738,7 +760,22 @@ private fun SanctuaryScaffoldShell(
                                 onToggleVitamins = onToggleVitamins,
                                 onUpdateVitals = onUpdateVitals,
                                 onSendBlessing = onSendBlessing,
-                                onOpenSanctuary = { selectedTab = MainTab.SANCTUARY },
+                                onOpenSanctuary = {
+                                    selectedSanctuaryMode = PlaySanctuaryMode.EYES_REST
+                                    selectedTab = MainTab.SANCTUARY
+                                },
+                                onOpenPranayama = {
+                                    selectedSanctuaryMode = PlaySanctuaryMode.PRANAYAMA
+                                    selectedTab = MainTab.SANCTUARY
+                                },
+                                onOpenSharedSync = {
+                                    selectedCareSection = CareSection.TOGETHER_SYNC
+                                    selectedTab = MainTab.CARE
+                                },
+                                onOpenKickCounter = {
+                                    selectedCareSection = CareSection.KICK_COUNTER
+                                    selectedTab = MainTab.CARE
+                                },
                                 onOpenTablets = {
                                     selectedCareSection = CareSection.TABLETS
                                     selectedTab = MainTab.CARE
@@ -768,8 +805,11 @@ private fun SanctuaryScaffoldShell(
                                 journey = journey,
                                 todayLog = todayLog,
                                 timerState = timerState,
+                                selectedMode = selectedSanctuaryMode,
+                                onSelectMode = { selectedSanctuaryMode = it },
                                 haptics = haptics,
                                 soundEngine = soundEngine,
+                                onStopOtherAudio = { mantraPlayer.stop() },
                                 onSelectMinutes = onSelectMinutes,
                                 onStartSanctuary = { openOverlay ->
                                     if (soundEngine.activeSound() == null && profile.calmSoundEnabled) {
@@ -805,13 +845,17 @@ private fun SanctuaryScaffoldShell(
                                 selectedSection = selectedCareSection,
                                 onSelectSection = { selectedCareSection = it },
                                 healthLogs = healthLogs,
+                                kickSessions = kickSessions,
                                 isGuestMode = isGuestMode,
                                 tablets = tablets,
                                 partnerTasks = partnerTasks,
                                 reminders = reminders,
                                 appointments = appointments,
+                                milestones = milestones,
                                 haptics = haptics,
                                 soundEngine = soundEngine,
+                                onSaveKickSession = onSaveKickSession,
+                                onDeleteKickSession = onDeleteKickSession,
                                 onAddTablet = onAddTablet,
                                 onUpdateTablet = onUpdateTablet,
                                 onToggleTabletTaken = onToggleTabletTaken,
@@ -827,6 +871,10 @@ private fun SanctuaryScaffoldShell(
                                 onAddAppointment = onAddAppointment,
                                 onToggleAppointmentDone = onToggleAppointmentDone,
                                 onDeleteAppointment = onDeleteAppointment,
+                                onAddMilestone = onAddMilestone,
+                                onToggleMilestoneDone = onToggleMilestoneDone,
+                                onDeleteMilestone = onDeleteMilestone,
+                                onSignInToSync = ::cleanupAndLeave,
                                 onShowMessage = onPostToast
                             )
                             MainTab.NOTES -> MilestonesScreen(
@@ -836,6 +884,7 @@ private fun SanctuaryScaffoldShell(
                                 haptics = haptics,
                                 soundEngine = soundEngine,
                                 onAddMilestone = onAddMilestone,
+                                onToggleMilestoneDone = onToggleMilestoneDone,
                                 onDeleteMilestone = onDeleteMilestone
                             )
                         }

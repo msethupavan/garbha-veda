@@ -310,6 +310,15 @@
           "type": "string",
           "description": "YYYY-MM-DD when last checked off, or empty string."
         },
+        "completedByName": {
+          "type": "string",
+          "description": "Optional display name of the parent who checked off this daily task."
+        },
+        "completedByRole": {
+          "type": "string",
+          "enum": ["", "MOTHER", "FATHER"],
+          "description": "Optional role of the parent who checked off this daily task."
+        },
         "soundCue": {
           "type": "string",
           "enum": ["CHIMES", "RAIN", "RIVER", "BREEZE"],
@@ -469,6 +478,19 @@
           "enum": ["MOTHER", "FATHER"],
           "description": "Role of the partner who wrote the milestone."
         },
+        "completed": {
+          "type": "boolean",
+          "description": "Optional completion state so mother and father can check off shared milestones in real-time."
+        },
+        "completedByName": {
+          "type": "string",
+          "description": "Optional display name of the parent who checked off this milestone."
+        },
+        "completedByRole": {
+          "type": "string",
+          "enum": ["", "MOTHER", "FATHER"],
+          "description": "Optional role of the parent who checked off this milestone."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -612,6 +634,20 @@
           "type": "boolean",
           "description": "Whether this checklist item is completed."
         },
+        "assignee": {
+          "type": "string",
+          "enum": ["BOTH", "MOTHER", "FATHER"],
+          "description": "Optional joint responsibility owner (Together, Mother, or Father)."
+        },
+        "completedByName": {
+          "type": "string",
+          "description": "Optional display name of the parent who checked off this task."
+        },
+        "completedByRole": {
+          "type": "string",
+          "enum": ["", "MOTHER", "FATHER"],
+          "description": "Optional role of the parent who checked off this task."
+        },
         "createdByUid": {
           "type": "string",
           "description": "UID of partner who added the task."
@@ -635,6 +671,93 @@
         "note",
         "completed",
         "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KickSession": {
+      "title": "KickSession",
+      "description": "Timed fetal kick counting session with individual tap timestamps, movement strength, and goal tracking synced within the couple's journey.",
+      "type": "object",
+      "properties": {
+        "journeyId": {
+          "type": "string",
+          "description": "Parent journey ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UIDs from the parent journey (1 to 2 entries)."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "ISO date key YYYY-MM-DD when the session occurred."
+        },
+        "startedAtMillis": {
+          "type": "integer",
+          "description": "Session start epoch timestamp in milliseconds."
+        },
+        "endedAtMillis": {
+          "type": "integer",
+          "description": "Session end epoch timestamp in milliseconds."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Total duration of the counting session in seconds (0 to 14400)."
+        },
+        "kickCount": {
+          "type": "integer",
+          "description": "Total fetal kicks recorded during this session (1 to 200)."
+        },
+        "kickTimestampsMillis": {
+          "type": "array",
+          "description": "Epoch millisecond timestamps for each individual kick tap (up to 200)."
+        },
+        "targetReached": {
+          "type": "boolean",
+          "description": "Whether the 10-kick session goal was reached."
+        },
+        "strength": {
+          "type": "string",
+          "enum": ["GENTLE", "STEADY", "LIVELY"],
+          "description": "Perceived strength of baby movements."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note about baby activity or resting position."
+        },
+        "recordedByUid": {
+          "type": "string",
+          "description": "UID of parent who recorded the session."
+        },
+        "recordedByName": {
+          "type": "string",
+          "description": "Display name of parent who recorded the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "journeyId",
+        "memberUids",
+        "dateKey",
+        "startedAtMillis",
+        "endedAtMillis",
+        "durationSeconds",
+        "kickCount",
+        "kickTimestampsMillis",
+        "targetReached",
+        "strength",
+        "note",
+        "recordedByUid",
+        "recordedByName",
         "createdAt",
         "updatedAt"
       ]
@@ -676,6 +799,10 @@
     "/journeys/{journeyId}/partner_tasks/{taskId}": {
       "schema": { "$ref": "#/entities/PartnerCareTask" },
       "description": "Shared husband care and hospital bag checklist synced within the couple's journey."
+    },
+    "/journeys/{journeyId}/kick_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/KickSession" },
+      "description": "Timed fetal kick counting sessions and tap timestamps synced within the couple's journey."
     }
   }
 }

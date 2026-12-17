@@ -13,6 +13,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +28,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NightsStay
@@ -99,7 +102,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
-private enum class PlaySanctuaryMode { EYES_REST, BABY_GAMES }
+enum class PlaySanctuaryMode { PRANAYAMA, EYES_REST, BABY_GAMES }
 private enum class BondingGameType(val label: String) {
     LOTUS_BREATH("Lotus Breath"),
     MANDALA_RAGA("Mandala Raga"),
@@ -112,8 +115,11 @@ fun SanctuaryPlayScreen(
     journey: PregnancyJourney,
     todayLog: DailyHealthLog?,
     timerState: SanctuaryTimerState,
+    selectedMode: PlaySanctuaryMode,
+    onSelectMode: (PlaySanctuaryMode) -> Unit,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
+    onStopOtherAudio: () -> Unit = {},
     onSelectMinutes: (Int) -> Unit,
     onStartSanctuary: (Boolean) -> Unit,
     onStopSanctuary: () -> Unit,
@@ -122,122 +128,145 @@ fun SanctuaryPlayScreen(
     onLogCalmMinutes: (Int) -> Unit
 ) {
     val strings = LocalAppStrings.current
-    var mode by remember { mutableStateOf(PlaySanctuaryMode.EYES_REST) }
     var selectedGame by remember { mutableStateOf(BondingGameType.LOTUS_BREATH) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .widthIn(max = 640.dp)
-                .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .align(Alignment.CenterHorizontally)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FilterChip(
-                        selected = mode == PlaySanctuaryMode.EYES_REST,
-                        onClick = {
-                            haptics.softBlossomTap(profile.warmHapticsEnabled)
-                            mode = PlaySanctuaryMode.EYES_REST
-                        },
-                        label = { Text(strings.eyesRestAndSounds) },
-                        leadingIcon = { Icon(Icons.Filled.NightsStay, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tab_eyes_rest")
-                    )
-                    FilterChip(
-                        selected = mode == PlaySanctuaryMode.BABY_GAMES,
-                        onClick = {
-                            haptics.softBlossomTap(profile.warmHapticsEnabled)
-                            mode = PlaySanctuaryMode.BABY_GAMES
-                        },
-                        label = { Text(strings.babyGames) },
-                        leadingIcon = { Icon(Icons.Filled.Spa, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tab_baby_games")
-                    )
-                }
-            }
+            FilterChip(
+                selected = selectedMode == PlaySanctuaryMode.PRANAYAMA,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectMode(PlaySanctuaryMode.PRANAYAMA)
+                },
+                label = { Text(strings.pranayamaTab, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Filled.Air, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_pranayama")
+            )
+            FilterChip(
+                selected = selectedMode == PlaySanctuaryMode.EYES_REST,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectMode(PlaySanctuaryMode.EYES_REST)
+                },
+                label = { Text(strings.eyesRestAndSounds, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Filled.NightsStay, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_eyes_rest")
+            )
+            FilterChip(
+                selected = selectedMode == PlaySanctuaryMode.BABY_GAMES,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectMode(PlaySanctuaryMode.BABY_GAMES)
+                },
+                label = { Text(strings.babyGames, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Filled.Spa, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_baby_games")
+            )
+        }
 
-            if (mode == PlaySanctuaryMode.EYES_REST) {
-                item {
-                    val activeSound by soundEngine.activeAmbientSound.collectAsStateWithLifecycle()
-                    EyesRestSanctuarySection(
-                        profile = profile,
-                        journey = journey,
-                        todayLog = todayLog,
-                        timerState = timerState.copy(activeSound = activeSound),
-                        haptics = haptics,
-                        onSelectMinutes = onSelectMinutes,
-                        onStartSanctuary = onStartSanctuary,
-                        onStopSanctuary = onStopSanctuary,
-                        onToggleSound = onToggleSound,
-                        onToggleBreathHaptics = onToggleBreathHaptics
-                    )
-                }
-            } else {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = "Garbha Sanskar Bonding Play",
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                        Text(
-                            text = "Gentle, low-glare tactile games crafted to nurture calm breathing, musical harmony, and warm maternal-fetal bonding.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            BondingGameType.entries.forEach { game ->
-                                FilterChip(
-                                    selected = selectedGame == game,
-                                    onClick = {
-                                        haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                        selectedGame = game
-                                    },
-                                    label = { Text(game.label) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("game_chip_${game.name.lowercase()}")
+        if (selectedMode == PlaySanctuaryMode.PRANAYAMA) {
+            PranayamaScreen(
+                profile = profile,
+                journey = journey,
+                todayLog = todayLog,
+                haptics = haptics,
+                soundEngine = soundEngine,
+                onStopOtherAudio = onStopOtherAudio,
+                onLogCalmMinutes = onLogCalmMinutes,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 640.dp)
+                        .align(Alignment.TopCenter),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    if (selectedMode == PlaySanctuaryMode.EYES_REST) {
+                        item {
+                            val activeSound by soundEngine.activeAmbientSound.collectAsStateWithLifecycle()
+                            EyesRestSanctuarySection(
+                                profile = profile,
+                                journey = journey,
+                                todayLog = todayLog,
+                                timerState = timerState.copy(activeSound = activeSound),
+                                haptics = haptics,
+                                onSelectMinutes = onSelectMinutes,
+                                onStartSanctuary = onStartSanctuary,
+                                onStopSanctuary = onStopSanctuary,
+                                onToggleSound = onToggleSound,
+                                onToggleBreathHaptics = onToggleBreathHaptics
+                            )
+                        }
+                    } else {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    text = "Garbha Sanskar Bonding Play",
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                                Text(
+                                    text = "Gentle, low-glare tactile games crafted to nurture calm breathing, musical harmony, and warm maternal-fetal bonding.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    BondingGameType.entries.forEach { game ->
+                                        FilterChip(
+                                            selected = selectedGame == game,
+                                            onClick = {
+                                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                                selectedGame = game
+                                            },
+                                            label = { Text(game.label) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("game_chip_${game.name.lowercase()}")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            when (selectedGame) {
+                                BondingGameType.LOTUS_BREATH -> LotusBreathSyncGame(
+                                    profile = profile,
+                                    haptics = haptics,
+                                    soundEngine = soundEngine,
+                                    onCompleteCycleBonus = { onLogCalmMinutes(2) }
+                                )
+                                BondingGameType.MANDALA_RAGA -> VedicMandalaRagaGame(
+                                    profile = profile,
+                                    haptics = haptics,
+                                    soundEngine = soundEngine
+                                )
+                                BondingGameType.DIYA_POND -> TwilightDiyaPondGame(
+                                    profile = profile,
+                                    haptics = haptics,
+                                    soundEngine = soundEngine
                                 )
                             }
                         }
                     }
-                }
 
-                item {
-                    when (selectedGame) {
-                        BondingGameType.LOTUS_BREATH -> LotusBreathSyncGame(
-                            profile = profile,
-                            haptics = haptics,
-                            soundEngine = soundEngine,
-                            onCompleteCycleBonus = { onLogCalmMinutes(2) }
-                        )
-                        BondingGameType.MANDALA_RAGA -> VedicMandalaRagaGame(
-                            profile = profile,
-                            haptics = haptics,
-                            soundEngine = soundEngine
-                        )
-                        BondingGameType.DIYA_POND -> TwilightDiyaPondGame(
-                            profile = profile,
-                            haptics = haptics,
-                            soundEngine = soundEngine
-                        )
-                    }
+                    item { Spacer(modifier = Modifier.height(16.dp)) }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 }

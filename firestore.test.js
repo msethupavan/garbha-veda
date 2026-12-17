@@ -684,5 +684,313 @@ test("Husband checklist (partner_tasks) supports couple CRUD, Kotlin list query,
   );
 });
 
+test("Shared milestones & daily tasks sync: both mother and father can check off milestones, assign owners, and attribute completions while blocking outsiders", async () => {
+  const motherDb = testEnv.authenticatedContext(MOTHER_UID).firestore();
+  const fatherDb = testEnv.authenticatedContext(FATHER_UID).firestore();
+  const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+  const created = pastTime(10000);
 
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).set({
+      creatorUid: MOTHER_UID,
+      memberUids: [MOTHER_UID],
+      motherName: "Ananya",
+      fatherName: "",
+      babyNickname: "Little Lotus",
+      dueDateEpochDay: 20900,
+      inviteCode: INVITE_CODE,
+      latestBlessing: "",
+      latestBlessingFrom: "",
+      triviaScore: 0,
+      completedStoriesCount: 0,
+      screenFreeMinutesTotal: 0,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    motherDb.collection("invites").doc(INVITE_CODE).set({
+      journeyId: JOURNEY_ID,
+      creatorUid: MOTHER_UID,
+      creatorName: "Ananya",
+      creatorRole: "MOTHER",
+      claimed: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).update({
+      memberUids: [MOTHER_UID, FATHER_UID],
+      fatherName: "Rohan",
+      updatedAt: pastTime(5000),
+    })
+  );
 
+  // Mother creates a shared pregnancy milestone
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("milestones").doc("ms_scan_20").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      title: "20-Week Anomaly Scan Together",
+      content: "Listening to baby's heartbeat together",
+      pregnancyWeek: 20,
+      category: "SCAN",
+      authorUid: MOTHER_UID,
+      authorName: "Ananya",
+      authorRole: "MOTHER",
+      completed: false,
+      completedByName: "",
+      completedByRole: "",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Father (non-author partner) checks off the shared milestone in real-time
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("milestones").doc("ms_scan_20").update({
+      completed: true,
+      completedByName: "Rohan",
+      completedByRole: "FATHER",
+      updatedAt: pastTime(1000),
+    })
+  );
+
+  // Father still cannot rewrite Mother's milestone title/content (author-only edit rule preserved)
+  await assertFails(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("milestones").doc("ms_scan_20").update({
+      title: "Overwritten by non-author",
+      updatedAt: pastTime(500),
+    })
+  );
+
+  // Outsider cannot check off milestone
+  await assertFails(
+    outsiderDb.collection("journeys").doc(JOURNEY_ID).collection("milestones").doc("ms_scan_20").update({
+      completed: false,
+      updatedAt: pastTime(500),
+    })
+  );
+
+  // Joint responsibility with BOTH assignee & completion attribution
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks").doc("joint_1").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      title: "Finalize birth hospital route & emergency numbers",
+      category: "DOCTOR_PREP",
+      note: "Keep printed copy in hospital bag",
+      completed: false,
+      assignee: "BOTH",
+      completedByName: "",
+      completedByRole: "",
+      createdByUid: MOTHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks").doc("joint_1").update({
+      completed: true,
+      completedByName: "Rohan",
+      completedByRole: "FATHER",
+      updatedAt: pastTime(1000),
+    })
+  );
+  // Invalid assignee value rejected
+  await assertFails(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("partner_tasks").doc("joint_1").update({
+      assignee: "STRANGER",
+      updatedAt: pastTime(500),
+    })
+  );
+
+  // Daily reminder check-off with parent attribution
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("reminders").doc("rem_sync_1").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      title: "Evening gentle walk together",
+      timeLabel: "06:00 PM",
+      hourOfDay: 18,
+      minuteOfHour: 0,
+      category: "MOVEMENT",
+      lastCompletedDate: "",
+      completedByName: "",
+      completedByRole: "",
+      soundCue: "BREEZE",
+      enabled: true,
+      createdByUid: MOTHER_UID,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("reminders").doc("rem_sync_1").update({
+      lastCompletedDate: "2026-12-15",
+      completedByName: "Rohan",
+      completedByRole: "FATHER",
+      updatedAt: pastTime(1000),
+    })
+  );
+});
+
+test("Fetal kick sessions support couple logging, member sync, Kotlin list query, and reject invalid payloads or outsiders", async () => {
+  const motherDb = testEnv.authenticatedContext(MOTHER_UID).firestore();
+  const fatherDb = testEnv.authenticatedContext(FATHER_UID).firestore();
+  const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const created = pastTime(10000);
+
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).set({
+      creatorUid: MOTHER_UID,
+      memberUids: [MOTHER_UID],
+      motherName: "Ananya",
+      fatherName: "",
+      babyNickname: "Little Lotus",
+      dueDateEpochDay: 20900,
+      inviteCode: INVITE_CODE,
+      latestBlessing: "",
+      latestBlessingFrom: "",
+      triviaScore: 0,
+      completedStoriesCount: 0,
+      screenFreeMinutesTotal: 0,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    motherDb.collection("invites").doc(INVITE_CODE).set({
+      journeyId: JOURNEY_ID,
+      creatorUid: MOTHER_UID,
+      creatorName: "Ananya",
+      creatorRole: "MOTHER",
+      claimed: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Mother logs a kick session before Father joins
+  const startMs = Date.now() - 900000;
+  const kickTimes = Array.from({ length: 10 }, (_, idx) => startMs + idx * 60000);
+  const endMs = kickTimes[kickTimes.length - 1];
+
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").doc("kick_1").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID],
+      dateKey: "2026-12-17",
+      startedAtMillis: startMs,
+      endedAtMillis: endMs,
+      durationSeconds: 540,
+      kickCount: 10,
+      kickTimestampsMillis: kickTimes,
+      targetReached: true,
+      strength: "LIVELY",
+      note: "Active after warm milk",
+      recordedByUid: MOTHER_UID,
+      recordedByName: "Ananya",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Father joins journey and Mother syncs memberUids on kick_1
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).update({
+      memberUids: [MOTHER_UID, FATHER_UID],
+      fatherName: "Rohan",
+      updatedAt: pastTime(5000),
+    })
+  );
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").doc("kick_1").update({
+      memberUids: [MOTHER_UID, FATHER_UID],
+      updatedAt: pastTime(3000),
+    })
+  );
+
+  // Father lists sessions using exact Kotlin query filter
+  await assertSucceeds(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions")
+      .where("memberUids", "array-contains", FATHER_UID)
+      .get()
+  );
+
+  // Reject unfiltered list, outsider, unauth, invalid strength, 0 kickCount, and extra id field
+  await assertFails(
+    fatherDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").get()
+  );
+  await assertFails(
+    outsiderDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").doc("kick_1").get()
+  );
+  await assertFails(
+    unauthDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").doc("kick_1").get()
+  );
+  await assertFails(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").doc("kick_bad_strength").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      dateKey: "2026-12-17",
+      startedAtMillis: startMs,
+      endedAtMillis: endMs,
+      durationSeconds: 540,
+      kickCount: 5,
+      kickTimestampsMillis: kickTimes.slice(0, 5),
+      targetReached: false,
+      strength: "EXTREME",
+      note: "",
+      recordedByUid: MOTHER_UID,
+      recordedByName: "Ananya",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").doc("kick_zero").set({
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      dateKey: "2026-12-17",
+      startedAtMillis: startMs,
+      endedAtMillis: endMs,
+      durationSeconds: 10,
+      kickCount: 0,
+      kickTimestampsMillis: [],
+      targetReached: false,
+      strength: "GENTLE",
+      note: "",
+      recordedByUid: MOTHER_UID,
+      recordedByName: "Ananya",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").doc("kick_extra_id").set({
+      id: "kick_extra_id",
+      journeyId: JOURNEY_ID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      dateKey: "2026-12-17",
+      startedAtMillis: startMs,
+      endedAtMillis: endMs,
+      durationSeconds: 60,
+      kickCount: 2,
+      kickTimestampsMillis: kickTimes.slice(0, 2),
+      targetReached: false,
+      strength: "STEADY",
+      note: "",
+      recordedByUid: MOTHER_UID,
+      recordedByName: "Ananya",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Member can delete kick session
+  await assertSucceeds(
+    motherDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").doc("kick_1").delete()
+  );
+});

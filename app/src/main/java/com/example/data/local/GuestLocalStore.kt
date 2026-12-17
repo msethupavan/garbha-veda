@@ -6,6 +6,8 @@ import com.example.data.model.CalmSoundCue
 import com.example.data.model.CareReminder
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
+import com.example.data.model.KickSession
+import com.example.data.model.KickStrength
 import com.example.data.model.MaternalMood
 import com.example.data.model.MilestoneCategory
 import com.example.data.model.MilestoneNote
@@ -16,6 +18,7 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
+import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.defaultDueDateEpochDay
 import org.json.JSONArray
@@ -212,6 +215,8 @@ class GuestLocalStore(context: Context) {
                 put("minuteOfHour", rem.minuteOfHour)
                 put("category", rem.category)
                 put("lastCompletedDate", rem.lastCompletedDate)
+                put("completedByName", rem.completedByName)
+                put("completedByRole", rem.completedByRole)
                 put("soundCue", rem.soundCue)
                 put("enabled", rem.enabled)
             })
@@ -234,6 +239,8 @@ class GuestLocalStore(context: Context) {
                     minuteOfHour = obj.optLong("minuteOfHour", 0L),
                     category = obj.optString("category", ReminderCategory.MINDFUL.name),
                     lastCompletedDate = obj.optString("lastCompletedDate", ""),
+                    completedByName = obj.optString("completedByName", ""),
+                    completedByRole = obj.optString("completedByRole", ""),
                     soundCue = obj.optString("soundCue", CalmSoundCue.CHIMES.name),
                     enabled = obj.optBoolean("enabled", true)
                 )
@@ -292,6 +299,9 @@ class GuestLocalStore(context: Context) {
                 put("category", note.category)
                 put("authorName", note.authorName)
                 put("authorRole", note.authorRole)
+                put("completed", note.completed)
+                put("completedByName", note.completedByName)
+                put("completedByRole", note.completedByRole)
             })
         }
         prefs.edit().putString(KEY_MILESTONES, arr.toString()).apply()
@@ -312,7 +322,10 @@ class GuestLocalStore(context: Context) {
                     category = obj.optString("category", MilestoneCategory.LETTER.name),
                     authorUid = "guest",
                     authorName = obj.optString("authorName", "Maa (Guest)"),
-                    authorRole = obj.optString("authorRole", ParentRole.MOTHER.name)
+                    authorRole = obj.optString("authorRole", ParentRole.MOTHER.name),
+                    completed = obj.optBoolean("completed", false),
+                    completedByName = obj.optString("completedByName", ""),
+                    completedByRole = obj.optString("completedByRole", "")
                 )
             }
         }.getOrNull()
@@ -327,6 +340,9 @@ class GuestLocalStore(context: Context) {
                 put("category", task.category)
                 put("note", task.note)
                 put("completed", task.completed)
+                put("assignee", task.assignee)
+                put("completedByName", task.completedByName)
+                put("completedByRole", task.completedByRole)
             })
         }
         prefs.edit().putString(KEY_PARTNER_TASKS, arr.toString()).apply()
@@ -344,7 +360,62 @@ class GuestLocalStore(context: Context) {
                     title = obj.optString("title"),
                     category = obj.optString("category", PartnerTaskCategory.DAILY_CARE.name),
                     note = obj.optString("note", ""),
-                    completed = obj.optBoolean("completed", false)
+                    completed = obj.optBoolean("completed", false),
+                    assignee = obj.optString("assignee", TaskAssignee.BOTH.name),
+                    completedByName = obj.optString("completedByName", ""),
+                    completedByRole = obj.optString("completedByRole", "")
+                )
+            }
+        }.getOrNull()
+    }
+
+    fun saveKickSessions(sessions: List<KickSession>) {
+        val arr = JSONArray()
+        sessions.forEach { session ->
+            arr.put(JSONObject().apply {
+                put("id", session.id)
+                put("dateKey", session.dateKey)
+                put("startedAtMillis", session.startedAtMillis)
+                put("endedAtMillis", session.endedAtMillis)
+                put("durationSeconds", session.durationSeconds)
+                put("kickCount", session.kickCount)
+                put("kickTimestampsMillis", JSONArray(session.kickTimestampsMillis))
+                put("targetReached", session.targetReached)
+                put("strength", session.strength)
+                put("note", session.note)
+                put("recordedByName", session.recordedByName)
+            })
+        }
+        prefs.edit().putString(KEY_KICK_SESSIONS, arr.toString()).apply()
+    }
+
+    fun loadKickSessions(): List<KickSession>? {
+        val raw = prefs.getString(KEY_KICK_SESSIONS, null) ?: return null
+        return runCatching {
+            val arr = JSONArray(raw)
+            List(arr.length()) { i ->
+                val obj = arr.getJSONObject(i)
+                val tsArr = obj.optJSONArray("kickTimestampsMillis")
+                val timestamps = if (tsArr != null) {
+                    List(tsArr.length()) { idx -> tsArr.optLong(idx, 0L) }.filter { it > 0L }
+                } else {
+                    emptyList()
+                }
+                KickSession(
+                    id = obj.optString("id"),
+                    journeyId = "guest_local",
+                    memberUids = listOf("guest"),
+                    dateKey = obj.optString("dateKey"),
+                    startedAtMillis = obj.optLong("startedAtMillis", 0L),
+                    endedAtMillis = obj.optLong("endedAtMillis", 0L),
+                    durationSeconds = obj.optLong("durationSeconds", 0L),
+                    kickCount = obj.optLong("kickCount", 0L),
+                    kickTimestampsMillis = timestamps,
+                    targetReached = obj.optBoolean("targetReached", false),
+                    strength = obj.optString("strength", KickStrength.STEADY.name),
+                    note = obj.optString("note", ""),
+                    recordedByUid = "guest",
+                    recordedByName = obj.optString("recordedByName", "Maa (Guest)")
                 )
             }
         }.getOrNull()
@@ -370,5 +441,6 @@ class GuestLocalStore(context: Context) {
         private const val KEY_APPOINTMENTS = "guest_appointments"
         private const val KEY_MILESTONES = "guest_milestones"
         private const val KEY_PARTNER_TASKS = "guest_partner_tasks"
+        private const val KEY_KICK_SESSIONS = "guest_kick_sessions"
     }
 }
