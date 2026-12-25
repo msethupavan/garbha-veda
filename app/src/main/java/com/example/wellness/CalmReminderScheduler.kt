@@ -73,8 +73,8 @@ object CalmReminderScheduler {
     }
 
     /**
-     * Android drops alarms when the phone restarts, so alarms with a [group] are also saved for
-     * [restoreAfterReboot]. Pass null for a stand-in alarm that another alarm will replace.
+     * Android drops alarms when the phone restarts, so each one is also saved for
+     * [restoreAfterReboot].
      */
     fun scheduleDailyCalmReminder(
         context: Context,
@@ -83,11 +83,9 @@ object CalmReminderScheduler {
         body: String,
         hourOfDay: Int,
         minuteOfHour: Int,
-        group: AlarmGroup?
+        group: AlarmGroup
     ) {
-        if (group != null) {
-            saveAlarm(context, CalmAlarm(requestCode, group, title, body, hourOfDay, minuteOfHour))
-        }
+        saveAlarm(context, CalmAlarm(requestCode, group, title, body, hourOfDay, minuteOfHour))
         ensureChannel(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, CalmReminderReceiver::class.java).apply {
