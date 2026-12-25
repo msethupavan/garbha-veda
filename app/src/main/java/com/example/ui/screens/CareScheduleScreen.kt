@@ -703,18 +703,16 @@ private fun AddReminderDialog(
                         .fillMaxWidth()
                         .testTag("reminder_title_input")
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Time: ${formatTime12Hour(hour, minute)}", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(onClick = { hour = (hour + 23) % 24 }) { Text("-1h") }
-                        TextButton(onClick = { hour = (hour + 1) % 24 }) { Text("+1h") }
-                        TextButton(onClick = { minute = (minute + 15) % 60 }) { Text("+15m") }
-                    }
-                }
+                Text("Reminder Time", style = MaterialTheme.typography.labelMedium)
+                ReminderTimeField(
+                    hour = hour,
+                    minute = minute,
+                    onTimeChange = { newHour, newMinute ->
+                        hour = newHour
+                        minute = newMinute
+                    },
+                    modifier = Modifier.testTag("reminder_time_button")
+                )
                 Text("Category", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(ReminderCategory.NUTRITION, ReminderCategory.VITAMIN, ReminderCategory.REST).forEach { cat ->

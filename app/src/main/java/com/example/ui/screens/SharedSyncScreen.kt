@@ -1430,18 +1430,16 @@ private fun AddSharedSyncItemDialog(
                     }
 
                     AddSharedItemType.DAILY_ROUTINE -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Time: ${formatTime12Hour(routineHour, routineMinute)}", style = MaterialTheme.typography.titleSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { routineHour = (routineHour + 23) % 24 }) { Text("-1h") }
-                                TextButton(onClick = { routineHour = (routineHour + 1) % 24 }) { Text("+1h") }
-                                TextButton(onClick = { routineMinute = (routineMinute + 15) % 60 }) { Text("+15m") }
-                            }
-                        }
+                        Text("Reminder Time", style = MaterialTheme.typography.labelMedium)
+                        ReminderTimeField(
+                            hour = routineHour,
+                            minute = routineMinute,
+                            onTimeChange = { newHour, newMinute ->
+                                routineHour = newHour
+                                routineMinute = newMinute
+                            },
+                            modifier = Modifier.testTag("shared_routine_time_button")
+                        )
                         Text("Category", style = MaterialTheme.typography.labelMedium)
                         Row(
                             modifier = Modifier

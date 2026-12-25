@@ -43,7 +43,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -57,9 +56,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimeInput
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,11 +71,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.CalmSoundCue
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.TabletMealTiming
@@ -747,7 +741,6 @@ private fun AddEditTabletDialog(
     var minute by remember { mutableIntStateOf(existing?.minuteOfHour?.toInt() ?: 30) }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var soundCue by remember { mutableStateOf(existing?.parsedSoundCue() ?: CalmSoundCue.CHIMES) }
-    var showTimePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -826,37 +819,15 @@ private fun AddEditTabletDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("Reminder Time", style = MaterialTheme.typography.labelLarge)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .clickable(onClickLabel = "Change time", role = Role.Button) {
-                                    showTimePicker = true
-                                }
-                                .padding(horizontal = 14.dp, vertical = 12.dp)
-                                .testTag("tablet_time_button"),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Filled.AccessTime,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = formatTime12Hour(hour, minute),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "Change",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        ReminderTimeField(
+                            hour = hour,
+                            minute = minute,
+                            onTimeChange = { newHour, newMinute ->
+                                hour = newHour
+                                minute = newMinute
+                            },
+                            modifier = Modifier.testTag("tablet_time_button")
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -947,63 +918,6 @@ private fun AddEditTabletDialog(
             ) {
                 Text(if (existing == null) "Save Tablet" else "Update")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
-
-    if (showTimePicker) {
-        TabletTimePickerDialog(
-            initialHour = hour,
-            initialMinute = minute,
-            onConfirm = { newHour, newMinute ->
-                hour = newHour
-                minute = newMinute
-                showTimePicker = false
-            },
-            onDismiss = { showTimePicker = false }
-        )
-    }
-}
-
-/** Clock face by default, with a switch to typing the time. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TabletTimePickerDialog(
-    initialHour: Int,
-    initialMinute: Int,
-    onConfirm: (Int, Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val state = rememberTimePickerState(
-        initialHour = initialHour,
-        initialMinute = initialMinute,
-        is24Hour = false
-    )
-    var typing by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        // The clock is wider than the default dialog on small phones
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = { Text("Reminder Time", style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (typing) TimeInput(state = state) else TimePicker(state = state)
-                TextButton(onClick = { typing = !typing }) {
-                    Text(if (typing) "Use the clock instead" else "Type the time instead")
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(state.hour, state.minute) },
-                modifier = Modifier.testTag("confirm_tablet_time_button")
-            ) { Text("Set Time") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
