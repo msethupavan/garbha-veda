@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LightMode
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -62,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,48 +79,44 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CalmSoundCue
 import com.example.data.model.PrenatalTablet
+import com.example.data.model.TabletInfo
+import com.example.data.model.TabletMeal
 import com.example.data.model.TabletMealTiming
 import com.example.data.model.UserProfile
 import com.example.data.model.formatTime12Hour
-import com.example.wellness.AlarmGroup
+import com.example.data.model.meal
+import com.example.data.model.minuteOfDay
+import com.example.data.model.ownNotes
+import com.example.data.model.timingClash
+import com.example.data.model.whenToTake
 import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
+import com.example.wellness.syncTabletAlarms
+import java.util.Calendar
 
-private enum class DaySlot(val title: String, val subtitle: String, val icon: ImageVector) {
-    MORNING("Morning", "Before 12:00 PM", Icons.Filled.WbSunny),
-    AFTERNOON("Afternoon", "12:00 PM – 5:00 PM", Icons.Filled.LightMode),
-    EVENING("Evening", "5:00 PM – 9:00 PM", Icons.Filled.WbTwilight),
-    NIGHT("Night", "9:00 PM onwards", Icons.Filled.Bedtime)
+private fun TabletMeal.icon(): ImageVector = when (this) {
+    TabletMeal.EARLY_MORNING, TabletMeal.BREAKFAST -> Icons.Filled.WbSunny
+    TabletMeal.LUNCH -> Icons.Filled.LightMode
+    TabletMeal.DINNER -> Icons.Filled.WbTwilight
+    TabletMeal.BEDTIME -> Icons.Filled.Bedtime
 }
-
-private fun daySlotForHour(hour: Long): DaySlot = when {
-    hour < 12L -> DaySlot.MORNING
-    hour < 17L -> DaySlot.AFTERNOON
-    hour < 21L -> DaySlot.EVENING
-    else -> DaySlot.NIGHT
-}
-
-internal fun tabletRequestCode(tabletId: String): Int = ("tablet_$tabletId").hashCode()
 
 private data class TabletPreset(
     val label: String,
     val name: String,
     val dosage: String,
-    val timing: TabletMealTiming,
-    val hour: Int,
-    val minute: Int,
-    val notes: String,
+    val meal: TabletMeal,
     val cue: CalmSoundCue
 )
 
 private val COMMON_PRENATAL_PRESETS = listOf(
-    TabletPreset("Folic Acid", "Folic Acid 5mg", "1 tablet", TabletMealTiming.AFTER_MEAL, 8, 30, "After breakfast for healthy baby development", CalmSoundCue.CHIMES),
-    TabletPreset("Iron", "Iron + Vitamin C", "1 tablet", TabletMealTiming.AFTER_MEAL, 21, 0, "Take with water/citrus; keep 2 hrs away from Calcium", CalmSoundCue.RAIN),
-    TabletPreset("Calcium + D3", "Calcium + Vitamin D3", "1 tablet", TabletMealTiming.AFTER_MEAL, 14, 0, "After lunch; avoid taking together with Iron", CalmSoundCue.BREEZE),
-    TabletPreset("Thyroid", "Thyroxine (Thyroid)", "1 tablet", TabletMealTiming.EMPTY_STOMACH, 6, 30, "Take 30–45 min before morning tea or food", CalmSoundCue.CHIMES),
-    TabletPreset("Omega-3 DHA", "Omega-3 DHA", "1 capsule", TabletMealTiming.AFTER_MEAL, 13, 30, "Supports baby's brain & eye growth", CalmSoundCue.RIVER),
-    TabletPreset("Progesterone", "Progesterone", "1 tablet", TabletMealTiming.BEDTIME, 22, 0, "Take before sleep as advised by doctor", CalmSoundCue.RAIN)
+    TabletPreset("Folic Acid", "Folic Acid 5mg", "1 tablet", TabletMeal.BREAKFAST, CalmSoundCue.CHIMES),
+    TabletPreset("Iron", "Iron + Vitamin C", "1 tablet", TabletMeal.DINNER, CalmSoundCue.RAIN),
+    TabletPreset("Calcium + D3", "Calcium + Vitamin D3", "1 tablet", TabletMeal.LUNCH, CalmSoundCue.BREEZE),
+    TabletPreset("Thyroid", "Thyroxine (Thyroid)", "1 tablet", TabletMeal.EARLY_MORNING, CalmSoundCue.CHIMES),
+    TabletPreset("Omega-3 DHA", "Omega-3 DHA", "1 capsule", TabletMeal.LUNCH, CalmSoundCue.RIVER),
+    TabletPreset("Progesterone", "Progesterone", "1 tablet", TabletMeal.BEDTIME, CalmSoundCue.RAIN)
 )
 
 @Composable
@@ -137,6 +136,9 @@ fun TabletsScreen(
     val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTablet by remember { mutableStateOf<PrenatalTablet?>(null) }
+    var infoTablet by remember { mutableStateOf<PrenatalTablet?>(null) }
+    var retimingGroup by remember { mutableStateOf<List<PrenatalTablet>?>(null) }
+    var tipDismissed by rememberSaveable { mutableStateOf(false) }
     var hasNotifPermission by remember {
         mutableStateOf(CalmReminderScheduler.hasNotificationPermission(context))
     }
@@ -146,56 +148,27 @@ fun TabletsScreen(
     ) { granted ->
         hasNotifPermission = granted
         if (granted) {
-            tablets.filter { it.reminderEnabled }.forEach { tab ->
-                CalmReminderScheduler.scheduleDailyCalmReminder(
-                    context = context,
-                    requestCode = tabletRequestCode(tab.id),
-                    title = "Time for ${tab.name} (${tab.dosage})",
-                    body = "${tab.parsedMealTiming().label}${if (tab.notes.isNotBlank()) " • ${tab.notes}" else ""}",
-                    hourOfDay = tab.hourOfDay.toInt(),
-                    minuteOfHour = tab.minuteOfHour.toInt(),
-                    group = AlarmGroup.TABLET
-                )
-            }
-            onShowMessage("Tablet reminders active — gentle vibration pulses at each scheduled time.")
+            onShowMessage("Tablet reminders are on, with one gentle alert for each time of day.")
         } else {
             onShowMessage("Tablets remain saved here; enable notifications anytime in settings for alerts.")
         }
     }
 
-    // Keep system reminders synced with any newly synced tablets (e.g., added by partner)
+    // One reminder for each time of day, including tablets the partner added
     LaunchedEffect(tablets, hasNotifPermission) {
-        if (hasNotifPermission) {
-            tablets.forEach { tab ->
-                // Versions up to 6.0 also set a second alarm when a tablet was added; clear it
-                CalmReminderScheduler.cancelReminder(
-                    context, tabletRequestCode("${tab.name}_${tab.hourOfDay}_${tab.minuteOfHour}")
-                )
-                if (tab.reminderEnabled) {
-                    CalmReminderScheduler.scheduleDailyCalmReminder(
-                        context = context,
-                        requestCode = tabletRequestCode(tab.id),
-                        title = "Time for ${tab.name} (${tab.dosage})",
-                        body = "${tab.parsedMealTiming().label}${if (tab.notes.isNotBlank()) " • ${tab.notes}" else ""}",
-                        hourOfDay = tab.hourOfDay.toInt(),
-                        minuteOfHour = tab.minuteOfHour.toInt(),
-                        group = AlarmGroup.TABLET
-                    )
-                } else {
-                    CalmReminderScheduler.cancelReminder(context, tabletRequestCode(tab.id))
-                }
-            }
+        if (hasNotifPermission && tablets.isNotEmpty()) {
+            syncTabletAlarms(context, tablets, startNew = true)
         }
     }
 
     val takenCount = remember(tablets) { tablets.count { it.takenToday() } }
     val nextPending = remember(tablets) { tablets.firstOrNull { !it.takenToday() } }
-    val grouped = remember(tablets) {
-        DaySlot.entries.mapNotNull { slot ->
-            val itemsInSlot = tablets.filter { daySlotForHour(it.hourOfDay) == slot }
-            if (itemsInSlot.isEmpty()) null else slot to itemsInSlot
-        }
+    val grouped = remember(tablets) { tablets.groupBy { it.minuteOfDay() }.toSortedMap().values.toList() }
+    val tip = remember(tablets) {
+        val known = tablets.mapNotNull { TabletInfo.forName(it.name) }.distinct()
+        if (known.isEmpty()) null else known[Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % known.size]
     }
+    val tipVisible = tip != null && !tipDismissed
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -203,7 +176,7 @@ fun TabletsScreen(
                 .fillMaxSize()
                 .widthIn(max = 640.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (tipVisible) 200.dp else 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. Daily Tablet Progress Hero Card
@@ -274,42 +247,13 @@ fun TabletsScreen(
                     }
                 }
             } else {
-                grouped.forEach { (slot, slotTablets) ->
-                    item(key = "header_${slot.name}") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp, bottom = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = slot.icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = slot.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                text = "• ${slot.subtitle}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    items(slotTablets, key = { it.id }) { tablet ->
-                        TabletScheduleCard(
-                            tablet = tablet,
-                            onToggleTaken = {
-                                haptics.lotusShimmer(profile.warmHapticsEnabled)
-                                soundEngine.playRagaNote(4, profile.calmSoundEnabled)
-                                onToggleTabletTaken(tablet)
+                grouped.forEach { group ->
+                    item(key = "header_${group.first().minuteOfDay()}") {
+                        MealReminderHeader(
+                            tablets = group,
+                            onChangeTime = {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                retimingGroup = group
                             },
                             onToggleReminder = { enabled ->
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
@@ -318,20 +262,25 @@ fun TabletsScreen(
                                 ) {
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
-                                if (enabled) {
-                                    CalmReminderScheduler.scheduleDailyCalmReminder(
-                                        context = context,
-                                        requestCode = tabletRequestCode(tablet.id),
-                                        title = "Time for ${tablet.name} (${tablet.dosage})",
-                                        body = "${tablet.parsedMealTiming().label}${if (tablet.notes.isNotBlank()) " • ${tablet.notes}" else ""}",
-                                        hourOfDay = tablet.hourOfDay.toInt(),
-                                        minuteOfHour = tablet.minuteOfHour.toInt(),
-                                        group = AlarmGroup.TABLET
-                                    )
-                                } else {
-                                    CalmReminderScheduler.cancelReminder(context, tabletRequestCode(tablet.id))
-                                }
-                                onToggleTabletReminder(tablet, enabled)
+                                group.filter { it.reminderEnabled != enabled }
+                                    .forEach { onToggleTabletReminder(it, enabled) }
+                            }
+                        )
+                    }
+
+                    items(group, key = { it.id }) { tablet ->
+                        TabletScheduleCard(
+                            tablet = tablet,
+                            leftOutOfReminder = !tablet.reminderEnabled && group.any { it.reminderEnabled },
+                            clash = timingClash(tablet.name, tablet.minuteOfDay(), tablets - tablet),
+                            onShowInfo = {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                infoTablet = tablet
+                            },
+                            onToggleTaken = {
+                                haptics.lotusShimmer(profile.warmHapticsEnabled)
+                                soundEngine.playRagaNote(4, profile.calmSoundEnabled)
+                                onToggleTabletTaken(tablet)
                             },
                             onEdit = {
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
@@ -339,7 +288,8 @@ fun TabletsScreen(
                             },
                             onDelete = {
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                CalmReminderScheduler.cancelReminder(context, tabletRequestCode(tablet.id))
+                                // Done here because deleting the last tablet leaves nothing to sync later
+                                syncTabletAlarms(context, tablets - tablet, startNew = false)
                                 onDeleteTablet(tablet.id)
                             }
                         )
@@ -348,25 +298,36 @@ fun TabletsScreen(
             }
         }
 
-        ExtendedFloatingActionButton(
-            onClick = {
-                haptics.softBlossomTap(profile.warmHapticsEnabled)
-                showAddDialog = true
-            },
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("Add Tablet") },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+        Column(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(20.dp)
-                .testTag("add_tablet_fab")
-        )
+                .align(Alignment.BottomCenter)
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (tip != null && tipVisible) {
+                FloatingTabletTip(text = tip.tip, onDismiss = { tipDismissed = true })
+            }
+            ExtendedFloatingActionButton(
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    showAddDialog = true
+                },
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text("Add Tablet") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.testTag("add_tablet_fab")
+            )
+        }
     }
 
     if (showAddDialog) {
         AddEditTabletDialog(
             existing = null,
+            otherTablets = tablets,
             onSave = { name, dosage, mealTiming, hour, minute, notes, cue ->
                 val timeLabel = formatTime12Hour(hour, minute)
                 onAddTablet(name, dosage, mealTiming, timeLabel, hour, minute, notes, cue)
@@ -387,24 +348,190 @@ fun TabletsScreen(
     editingTablet?.let { tab ->
         AddEditTabletDialog(
             existing = tab,
+            otherTablets = tablets - tab,
             onSave = { name, dosage, mealTiming, hour, minute, notes, cue ->
                 val timeLabel = formatTime12Hour(hour, minute)
                 onUpdateTablet(tab.id, name, dosage, mealTiming, timeLabel, hour, minute, notes, cue)
-                if (tab.reminderEnabled && CalmReminderScheduler.hasNotificationPermission(context)) {
-                    CalmReminderScheduler.scheduleDailyCalmReminder(
-                        context = context,
-                        requestCode = tabletRequestCode(tab.id),
-                        title = "Time for $name ($dosage)",
-                        body = "${mealTiming.label}${if (notes.isNotBlank()) " • $notes" else ""}",
-                        hourOfDay = hour,
-                        minuteOfHour = minute,
-                        group = AlarmGroup.TABLET
-                    )
-                }
                 editingTablet = null
             },
             onDismiss = { editingTablet = null }
         )
+    }
+
+    infoTablet?.let { tablet ->
+        TabletInfoDialog(
+            name = tablet.name,
+            ownNote = tablet.ownNotes(),
+            onEditNote = {
+                infoTablet = null
+                editingTablet = tablet
+            },
+            onDismiss = { infoTablet = null }
+        )
+    }
+
+    retimingGroup?.let { group ->
+        ReminderTimePickerDialog(
+            initialHour = group.first().hourOfDay.toInt(),
+            initialMinute = group.first().minuteOfHour.toInt(),
+            onConfirm = { hour, minute ->
+                val meal = TabletMeal.forHour(hour)
+                group.forEach { tab ->
+                    val timing = if (meal == tab.meal()) tab.parsedMealTiming() else meal.foodTimingFrom(tab.parsedMealTiming())
+                    onUpdateTablet(
+                        tab.id, tab.name, tab.dosage, timing, formatTime12Hour(hour, minute),
+                        hour, minute, tab.ownNotes(), tab.parsedSoundCue()
+                    )
+                }
+                retimingGroup = null
+            },
+            onDismiss = { retimingGroup = null }
+        )
+    }
+}
+
+/** "Morning tablets" with the one time and reminder switch its tablets share. */
+@Composable
+private fun MealReminderHeader(
+    tablets: List<PrenatalTablet>,
+    onChangeTime: () -> Unit,
+    onToggleReminder: (Boolean) -> Unit
+) {
+    val meal = tablets.first().meal()
+    val reminderOn = tablets.any { it.reminderEnabled }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = meal.icon(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = meal.reminderTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = when {
+                    !reminderOn -> "Reminder off"
+                    tablets.size == 1 -> "One reminder"
+                    else -> "One reminder for ${tablets.size} tablets"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        TextButton(
+            onClick = onChangeTime,
+            modifier = Modifier.testTag("change_meal_time_${tablets.first().minuteOfDay()}")
+        ) {
+            Icon(Icons.Filled.AccessTime, contentDescription = "Change time", modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.size(6.dp))
+            Text(tablets.first().timeLabel)
+        }
+        Switch(
+            checked = reminderOn,
+            onCheckedChange = onToggleReminder,
+            thumbContent = {
+                Icon(
+                    imageVector = if (reminderOn) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsOff,
+                    contentDescription = "${meal.reminderTitle} reminder",
+                    modifier = Modifier.size(14.dp)
+                )
+            },
+            modifier = Modifier.testTag("toggle_meal_reminder_${tablets.first().minuteOfDay()}")
+        )
+    }
+}
+
+@Composable
+private fun FloatingTabletTip(text: String, onDismiss: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("floating_tablet_tip")
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Tip: $text",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Close tip",
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+/** [onEditNote] is null while the tablet is still being added. */
+@Composable
+private fun TabletInfoDialog(
+    name: String,
+    ownNote: String,
+    onEditNote: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    val info = TabletInfo.forName(name)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(info?.title ?: name, style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (ownNote.isNotBlank()) InfoSection("Your note", ownNote)
+                if (info != null) {
+                    InfoSection("Why it helps", info.why)
+                    InfoSection("When to take it", info.whenToTake)
+                    InfoSection("Tip", info.tip)
+                    InfoSection("Possible side effects", info.sideEffects)
+                    Text(
+                        text = "General information only. Your doctor's advice and dose always come first. " +
+                            "Call them if side effects are strong or don't go away.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (ownNote.isBlank()) {
+                    Text("We don't have details for this tablet. You can add what your doctor told you as a note.")
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = {
+            if (onEditNote != null) {
+                TextButton(onClick = onEditNote) { Text(if (ownNote.isBlank()) "Add a note" else "Edit note") }
+            }
+        }
+    )
+}
+
+@Composable
+private fun InfoSection(title: String, text: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -512,7 +639,7 @@ private fun TabletProgressHeroCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Next: ${nextPending.name} at ${nextPending.timeLabel} (${nextPending.parsedMealTiming().label})",
+                                text = "Next: ${nextPending.name} at ${nextPending.timeLabel} (${nextPending.whenToTake()})",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -569,12 +696,15 @@ private fun TabletProgressHeroCard(
 @Composable
 private fun TabletScheduleCard(
     tablet: PrenatalTablet,
+    leftOutOfReminder: Boolean,
+    clash: String?,
+    onShowInfo: () -> Unit,
     onToggleTaken: () -> Unit,
-    onToggleReminder: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val taken = tablet.takenToday()
+    val ownNote = tablet.ownNotes()
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
@@ -624,18 +754,6 @@ private fun TabletScheduleCard(
                         modifier = Modifier.horizontalScroll(rememberScrollState())
                     ) {
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = tablet.timeLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                            )
-                        }
-                        Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(50)
                         ) {
@@ -651,7 +769,7 @@ private fun TabletScheduleCard(
                             shape = RoundedCornerShape(50)
                         ) {
                             Text(
-                                text = tablet.parsedMealTiming().label,
+                                text = tablet.whenToTake(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -660,28 +778,34 @@ private fun TabletScheduleCard(
                     }
                 }
 
-                Switch(
-                    checked = tablet.reminderEnabled,
-                    onCheckedChange = onToggleReminder,
-                    thumbContent = {
-                        Icon(
-                            imageVector = if (tablet.reminderEnabled) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsOff,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    },
-                    modifier = Modifier.testTag("toggle_tablet_alarm_${tablet.id}")
+                IconButton(
+                    onClick = onShowInfo,
+                    modifier = Modifier.testTag("tablet_info_${tablet.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "About ${tablet.name}",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            if (clash != null) {
+                Text(
+                    text = clash,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
 
-            if (tablet.notes.isNotBlank()) {
+            if (ownNote.isNotBlank()) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = tablet.notes,
+                        text = ownNote,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
@@ -695,7 +819,7 @@ private fun TabletScheduleCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (taken) "Taken today" else if (tablet.reminderEnabled) "Gentle alert on" else "Reminder paused",
+                    text = if (taken) "Taken today" else if (leftOutOfReminder) "Not in this reminder" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (taken) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -706,7 +830,7 @@ private fun TabletScheduleCard(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Edit,
-                            contentDescription = "Edit tablet timing",
+                            contentDescription = "Edit tablet",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -731,6 +855,7 @@ private fun TabletScheduleCard(
 @Composable
 private fun AddEditTabletDialog(
     existing: PrenatalTablet?,
+    otherTablets: List<PrenatalTablet>,
     onSave: (String, String, TabletMealTiming, Int, Int, String, CalmSoundCue) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -739,8 +864,36 @@ private fun AddEditTabletDialog(
     var mealTiming by remember { mutableStateOf(existing?.parsedMealTiming() ?: TabletMealTiming.AFTER_MEAL) }
     var hour by remember { mutableIntStateOf(existing?.hourOfDay?.toInt() ?: 8) }
     var minute by remember { mutableIntStateOf(existing?.minuteOfHour?.toInt() ?: 30) }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    var notes by remember { mutableStateOf(existing?.ownNotes() ?: "") }
+    var showNotes by remember { mutableStateOf(notes.isNotBlank()) }
+    var mealChosen by remember { mutableStateOf(existing != null) }
+    var showInfo by remember { mutableStateOf(false) }
     var soundCue by remember { mutableStateOf(existing?.parsedSoundCue() ?: CalmSoundCue.CHIMES) }
+
+    val meal = TabletMeal.forHour(hour)
+    val info = TabletInfo.forName(name)
+    val sharing = otherTablets.filter { it.minuteOfDay() == hour * 60 + minute }
+    val clash = timingClash(name, hour * 60 + minute, otherTablets)
+
+    fun setTime(newHour: Int, newMinute: Int) {
+        val newMeal = TabletMeal.forHour(newHour)
+        if (newMeal != meal) mealTiming = newMeal.foodTimingFrom(mealTiming)
+        hour = newHour
+        minute = newMinute
+    }
+
+    // Joins the reminder already used for that meal, if there is one
+    fun chooseMeal(newMeal: TabletMeal) {
+        val same = otherTablets.firstOrNull { it.meal() == newMeal }
+        setTime(
+            same?.hourOfDay?.toInt() ?: newMeal.defaultHour,
+            same?.minuteOfHour?.toInt() ?: newMeal.defaultMinute
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        if (existing == null) chooseMeal(TabletMeal.BREAKFAST)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -772,10 +925,7 @@ private fun AddEditTabletDialog(
                                 onClick = {
                                     name = preset.name
                                     dosage = preset.dosage
-                                    mealTiming = preset.timing
-                                    hour = preset.hour
-                                    minute = preset.minute
-                                    notes = preset.notes
+                                    if (!mealChosen) chooseMeal(preset.meal)
                                     soundCue = preset.cue
                                 },
                                 label = { Text(preset.label) }
@@ -789,6 +939,13 @@ private fun AddEditTabletDialog(
                     onValueChange = { name = it.take(80) },
                     label = { Text("Tablet / Supplement Name *") },
                     placeholder = { Text("e.g., Folic Acid 5mg, Iron, Thyroid") },
+                    trailingIcon = if (info == null) null else {
+                        {
+                            IconButton(onClick = { showInfo = true }) {
+                                Icon(Icons.Outlined.Info, contentDescription = "About ${info.title}")
+                            }
+                        }
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -808,78 +965,78 @@ private fun AddEditTabletDialog(
                         .testTag("tablet_dosage_input")
                 )
 
-                // Timing Picker Card
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("Reminder Time", style = MaterialTheme.typography.labelLarge)
-                        ReminderTimeField(
-                            hour = hour,
-                            minute = minute,
-                            onTimeChange = { newHour, newMinute ->
-                                hour = newHour
-                                minute = newMinute
-                            },
-                            modifier = Modifier.testTag("tablet_time_button")
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                "Early morning" to (6 to 30),
-                                "Breakfast" to (8 to 30),
-                                "Lunch" to (14 to 0),
-                                "Night" to (21 to 0)
-                            ).forEach { (slotLabel, hm) ->
-                                FilterChip(
-                                    selected = hour == hm.first && minute == hm.second,
-                                    onClick = {
-                                        hour = hm.first
-                                        minute = hm.second
-                                    },
-                                    label = { Text("$slotLabel • ${formatTime12Hour(hm.first, hm.second)}") }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Text("When to Take", style = MaterialTheme.typography.labelMedium)
+                Text("When do you take it?", style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    TabletMealTiming.entries.forEach { option ->
+                    TabletMeal.entries.forEach { option ->
+                        FilterChip(
+                            selected = meal == option,
+                            onClick = {
+                                mealChosen = true
+                                if (option != meal) chooseMeal(option)
+                            },
+                            label = { Text(option.label) },
+                            modifier = Modifier.testTag("tablet_meal_${option.name.lowercase()}")
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    (meal.foodOptions() + mealTiming).distinct().forEach { option ->
                         FilterChip(
                             selected = mealTiming == option,
                             onClick = { mealTiming = option },
-                            label = { Text(option.label) }
+                            label = { Text(meal.describe(option)) }
                         )
                     }
                 }
 
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it.take(200) },
-                    label = { Text("Doctor's Note or Pairing Tip (optional)") },
-                    placeholder = { Text("e.g., Keep 2 hrs gap from Calcium") },
-                    minLines = 2,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("tablet_notes_input")
+                ReminderTimeField(
+                    hour = hour,
+                    minute = minute,
+                    onTimeChange = { newHour, newMinute ->
+                        mealChosen = true
+                        setTime(newHour, newMinute)
+                    },
+                    modifier = Modifier.testTag("tablet_time_button")
                 )
+                if (sharing.isNotEmpty()) {
+                    Text(
+                        text = "Shares one reminder with ${sharing.joinToString { it.name }}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (clash != null) {
+                    Text(text = clash, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+
+                if (showNotes) {
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it.take(200) },
+                        label = { Text("Your note (optional)") },
+                        placeholder = { Text("Anything your doctor told you") },
+                        minLines = 2,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("tablet_notes_input")
+                    )
+                } else {
+                    TextButton(
+                        onClick = { showNotes = true },
+                        modifier = Modifier.testTag("tablet_add_note_button")
+                    ) { Text("Add a note (optional)") }
+                }
 
                 Text("Gentle Reminder Cue", style = MaterialTheme.typography.labelMedium)
                 Row(
@@ -923,4 +1080,13 @@ private fun AddEditTabletDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+
+    if (showInfo) {
+        TabletInfoDialog(
+            name = name,
+            ownNote = "",
+            onEditNote = null,
+            onDismiss = { showInfo = false }
+        )
+    }
 }

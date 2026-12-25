@@ -140,11 +140,17 @@ object CalmReminderScheduler {
     /**
      * Brings saved alarms in line with the reminders currently switched on in [group]: drops ones
      * deleted or switched off elsewhere (e.g. by the partner), and picks up changes and alarms set
-     * before alarms were saved. Never starts an alarm the user has not already had on this device.
+     * before alarms were saved. Unless [startNew] is set, never starts an alarm the user has not
+     * already had on this device.
      *
      * Only call this with a loaded, non-empty list; an empty one may just mean "still loading".
      */
-    fun syncSavedAlarms(context: Context, group: AlarmGroup, active: List<CalmAlarm>) {
+    fun syncSavedAlarms(
+        context: Context,
+        group: AlarmGroup,
+        active: List<CalmAlarm>,
+        startNew: Boolean = false
+    ) {
         val owner = currentOwner(context) ?: return
         val saved = savedAlarms(context)
         val activeCodes = active.map { it.requestCode }.toSet()
@@ -157,8 +163,15 @@ object CalmReminderScheduler {
             val isSet = existingPendingIntent(context, alarm.requestCode) != null
             val neverSet = savedAlarm == null && !isSet
             val upToDate = savedAlarm == SavedAlarm(owner, alarm) && isSet
-            if (!neverSet && !upToDate) schedule(context, alarm)
+            if ((startNew || !neverSet) && !upToDate) schedule(context, alarm)
         }
+    }
+
+    /** True if this device has alarms in [group], saved or set earlier under one of [oldCodes]. */
+    fun hasAlarms(context: Context, group: AlarmGroup, oldCodes: List<Int>): Boolean {
+        val owner = currentOwner(context) ?: return false
+        return savedAlarms(context).values.any { it.owner == owner && it.alarm.group == group } ||
+            oldCodes.any { existingPendingIntent(context, it) != null }
     }
 
     private fun schedule(context: Context, alarm: CalmAlarm) = scheduleDailyCalmReminder(

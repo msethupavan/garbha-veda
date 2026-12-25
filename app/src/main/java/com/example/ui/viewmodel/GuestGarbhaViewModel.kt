@@ -692,7 +692,6 @@ class GuestGarbhaViewModel(
                 timeLabel = "08:30 AM",
                 hourOfDay = 8L,
                 minuteOfHour = 30L,
-                notes = "After breakfast (adjust per your OB-GYN)",
                 soundCue = CalmSoundCue.CHIMES.name,
                 reminderEnabled = true
             ),
@@ -705,7 +704,6 @@ class GuestGarbhaViewModel(
                 timeLabel = "02:00 PM",
                 hourOfDay = 14L,
                 minuteOfHour = 0L,
-                notes = "After lunch • keep 2 hrs away from Iron",
                 soundCue = CalmSoundCue.BREEZE.name,
                 reminderEnabled = true
             ),
@@ -718,7 +716,6 @@ class GuestGarbhaViewModel(
                 timeLabel = "09:00 PM",
                 hourOfDay = 21L,
                 minuteOfHour = 0L,
-                notes = "After dinner with water or amla/citrus",
                 soundCue = CalmSoundCue.RAIN.name,
                 reminderEnabled = true
             )

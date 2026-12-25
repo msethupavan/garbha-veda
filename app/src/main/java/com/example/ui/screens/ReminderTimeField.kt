@@ -92,7 +92,7 @@ internal fun ReminderTimeField(
 /** Clock face by default, with a switch to typing the time. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderTimePickerDialog(
+internal fun ReminderTimePickerDialog(
     initialHour: Int,
     initialMinute: Int,
     onConfirm: (Int, Int) -> Unit,

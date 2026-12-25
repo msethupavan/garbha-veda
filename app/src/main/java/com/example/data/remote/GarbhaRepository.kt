@@ -383,9 +383,9 @@ class GarbhaRepository(
             val cue: CalmSoundCue
         )
         val starters = listOf(
-            StarterTab("Folic Acid 5mg", "1 tablet", TabletMealTiming.AFTER_MEAL, "08:30 AM", 8L, 30L, "After breakfast for healthy neural tube growth", CalmSoundCue.CHIMES),
-            StarterTab("Calcium + Vitamin D3", "1 tablet", TabletMealTiming.AFTER_MEAL, "02:00 PM", 14L, 0L, "After lunch • keep 2 hrs apart from Iron", CalmSoundCue.BREEZE),
-            StarterTab("Iron + Vitamin C", "1 tablet", TabletMealTiming.AFTER_MEAL, "09:00 PM", 21L, 0L, "After dinner with water or citrus for better absorption", CalmSoundCue.RAIN)
+            StarterTab("Folic Acid 5mg", "1 tablet", TabletMealTiming.AFTER_MEAL, "08:30 AM", 8L, 30L, "", CalmSoundCue.CHIMES),
+            StarterTab("Calcium + Vitamin D3", "1 tablet", TabletMealTiming.AFTER_MEAL, "02:00 PM", 14L, 0L, "", CalmSoundCue.BREEZE),
+            StarterTab("Iron + Vitamin C", "1 tablet", TabletMealTiming.AFTER_MEAL, "09:00 PM", 21L, 0L, "", CalmSoundCue.RAIN)
         )
         val batch = db.batch()
         val colRef = db.collection("journeys").document(journeyId).collection("tablets")

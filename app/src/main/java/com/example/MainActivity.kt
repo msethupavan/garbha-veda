@@ -110,7 +110,6 @@ import com.example.ui.screens.PlaySanctuaryMode
 import com.example.ui.screens.SanctuaryPlayScreen
 import com.example.ui.screens.WisdomScreen
 import com.example.ui.screens.WisdomTab
-import com.example.ui.screens.tabletRequestCode
 import com.example.ui.theme.GarbhaVedaTheme
 import com.example.ui.viewmodel.GarbhaViewModel
 import com.example.ui.viewmodel.GuestGarbhaViewModel
@@ -123,6 +122,7 @@ import com.example.wellness.CalmSoundEngine
 import com.example.wellness.MantraAudioPlayer
 import com.example.wellness.MantraPlayerStatus
 import com.example.wellness.WarmHapticEngine
+import com.example.wellness.syncTabletAlarms
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -482,15 +482,6 @@ private fun careAlarms(reminder: CareReminder): List<CalmAlarm> =
         )
     }
 
-private fun tabletAlarm(tablet: PrenatalTablet) = CalmAlarm(
-    requestCode = tabletRequestCode(tablet.id),
-    group = AlarmGroup.TABLET,
-    title = "Time for ${tablet.name} (${tablet.dosage})",
-    body = "${tablet.parsedMealTiming().label}${if (tablet.notes.isNotBlank()) " • ${tablet.notes}" else ""}",
-    hourOfDay = tablet.hourOfDay.toInt(),
-    minuteOfHour = tablet.minuteOfHour.toInt()
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SanctuaryScaffoldShell(
@@ -580,9 +571,7 @@ private fun SanctuaryScaffoldShell(
     }
     LaunchedEffect(tablets) {
         if (tablets.isNotEmpty()) {
-            CalmReminderScheduler.syncSavedAlarms(
-                context, AlarmGroup.TABLET, tablets.filter { it.reminderEnabled }.map(::tabletAlarm)
-            )
+            syncTabletAlarms(context, tablets, startNew = false)
         }
     }
 
