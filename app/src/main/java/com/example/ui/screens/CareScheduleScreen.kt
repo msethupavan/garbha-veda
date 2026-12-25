@@ -85,6 +85,7 @@ import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.formatTime12Hour
 import com.example.i18n.LocalAppStrings
+import com.example.wellness.AlarmGroup
 import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
@@ -382,6 +383,8 @@ fun CareScheduleScreen(
                                 ) {
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
+                                // A newly added reminder's alarm is keyed by title until it is toggled
+                                CalmReminderScheduler.cancelReminder(context, reminder.title.hashCode())
                                 if (enabled) {
                                     CalmReminderScheduler.scheduleDailyCalmReminder(
                                         context = context,
@@ -389,7 +392,8 @@ fun CareScheduleScreen(
                                         title = "Garbha Veda • ${reminder.parsedCategory().label}",
                                         body = reminder.title,
                                         hourOfDay = reminder.hourOfDay.toInt(),
-                                        minuteOfHour = reminder.minuteOfHour.toInt()
+                                        minuteOfHour = reminder.minuteOfHour.toInt(),
+                                        group = AlarmGroup.CARE
                                     )
                                 } else {
                                     CalmReminderScheduler.cancelReminder(context, reminder.id.hashCode())
@@ -402,6 +406,7 @@ fun CareScheduleScreen(
                             },
                             onDelete = {
                                 CalmReminderScheduler.cancelReminder(context, reminder.id.hashCode())
+                                CalmReminderScheduler.cancelReminder(context, reminder.title.hashCode())
                                 onDeleteReminder(reminder.id)
                             }
                         )
@@ -458,11 +463,12 @@ fun CareScheduleScreen(
                 if (CalmReminderScheduler.hasNotificationPermission(context)) {
                     CalmReminderScheduler.scheduleDailyCalmReminder(
                         context = context,
-                        requestCode = title.hashCode(),
+                        requestCode = title.trim().take(80).hashCode(), // same clean-up as the saved title
                         title = "Garbha Veda • ${category.label}",
                         body = title,
                         hourOfDay = hour,
-                        minuteOfHour = minute
+                        minuteOfHour = minute,
+                        group = AlarmGroup.CARE
                     )
                 }
                 showAddReminderDialog = false
