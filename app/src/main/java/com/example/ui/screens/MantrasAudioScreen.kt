@@ -130,7 +130,7 @@ fun MantrasAudioScreen(
         expandedMantraId = mantra.id
         haptics.breathWave(profile.warmHapticsEnabled)
         if (backgroundDroneEnabled && profile.calmSoundEnabled) {
-            soundEngine.startAmbient(mantra.pairedSound, true)
+            soundEngine.startAmbient(mantra.pairedSound, true, CalmSoundEngine.BEHIND_CHANT_VOLUME)
         }
         mantraPlayer.playMantra(mantra, effectiveTarget)
     }
@@ -146,7 +146,7 @@ fun MantrasAudioScreen(
             MantraPlayerStatus.PAUSED -> {
                 mantraPlayer.resume()
                 if (backgroundDroneEnabled && profile.calmSoundEnabled) {
-                    soundEngine.startAmbient(mantra.pairedSound, true)
+                    soundEngine.startAmbient(mantra.pairedSound, true, CalmSoundEngine.BEHIND_CHANT_VOLUME)
                 }
             }
             else -> Unit
@@ -406,7 +406,9 @@ fun MantrasAudioScreen(
                                     if (!enabled) {
                                         soundEngine.stopAmbient()
                                     } else if (isPlaying && profile.calmSoundEnabled) {
-                                        soundEngine.startAmbient(activeMantra.pairedSound, true)
+                                        soundEngine.startAmbient(
+                                            activeMantra.pairedSound, true, CalmSoundEngine.BEHIND_CHANT_VOLUME
+                                        )
                                     }
                                 },
                                 modifier = Modifier.testTag("mantra_drone_switch")

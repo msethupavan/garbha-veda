@@ -18,7 +18,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
-import kotlin.random.Random
 
 /**
  * Synthesizes calming natural soundscapes and soft Indian pentatonic raga chimes
@@ -51,7 +50,8 @@ class CalmSoundEngine {
 
     fun activeSound(): CalmSoundCue? = _activeAmbientSound.value
 
-    fun startAmbient(cue: CalmSoundCue, enabled: Boolean = true) {
+    /** [volume] is 0 to 1; use [BEHIND_CHANT_VOLUME] when a recitation is playing over it. */
+    fun startAmbient(cue: CalmSoundCue, enabled: Boolean = true, volume: Float = 1f) {
         if (!enabled) {
             stopAmbient()
             return
@@ -113,31 +113,16 @@ class CalmSoundEngine {
             }
 
             try {
+                track.setVolume(volume)
                 track.play()
                 val buffer = ShortArray(1024)
                 var sampleIndex = 0L
-                var lp1 = 0.0
-                var lp2 = 0.0
-                val rng = Random(42)
+                val nature = NatureSoundSynth(cue, sampleRate)
 
                 while (isActive && ambientSessionId == mySessionId) {
                     for (i in buffer.indices) {
                         val t = sampleIndex.toDouble() / sampleRate.toDouble()
                         val rawSample = when (cue) {
-                            CalmSoundCue.RAIN -> {
-                                val white = rng.nextDouble(-1.0, 1.0)
-                                lp1 = lp1 * 0.92 + white * 0.08
-                                lp2 = lp2 * 0.72 + lp1 * 0.28
-                                val swell = 0.75 + 0.25 * sin(2.0 * PI * 0.09 * t)
-                                lp2 * 1.9 * swell
-                            }
-                            CalmSoundCue.RIVER -> {
-                                val white = rng.nextDouble(-1.0, 1.0)
-                                lp1 = lp1 * 0.965 + white * 0.035
-                                lp2 = lp2 * 0.88 + lp1 * 0.12
-                                val wave = 0.65 + 0.35 * sin(2.0 * PI * 0.16 * t) * sin(2.0 * PI * 0.07 * t)
-                                lp2 * 2.6 * wave
-                            }
                             CalmSoundCue.CHIMES -> {
                                 val drone = (
                                     0.18 * sin(2.0 * PI * 130.81 * t) +
@@ -156,14 +141,7 @@ class CalmSoundEngine {
                                 val chime = 0.16 * env * sin(2.0 * PI * chimeFreq * cycle)
                                 drone + chime
                             }
-                            CalmSoundCue.BREEZE -> {
-                                val white = rng.nextDouble(-1.0, 1.0)
-                                lp1 = lp1 * 0.982 + white * 0.018
-                                lp2 = lp2 * 0.95 + lp1 * 0.05
-                                val gust = 0.55 + 0.45 * sin(2.0 * PI * 0.11 * t)
-                                val fluteWhisper = 0.045 * sin(2.0 * PI * 329.63 * t) * (0.5 + 0.5 * sin(2.0 * PI * 0.14 * t))
-                                lp2 * 3.1 * gust + fluteWhisper
-                            }
+                            else -> nature.next()
                         }
                         val clamped = rawSample.coerceIn(-0.45, 0.45)
                         buffer[i] = (clamped * Short.MAX_VALUE).toInt().toShort()
@@ -332,6 +310,10 @@ class CalmSoundEngine {
     fun release() {
         stopAll()
         scope.cancel()
+    }
+
+    companion object {
+        const val BEHIND_CHANT_VOLUME = 0.35f
     }
 
     private fun safeStopTrack(track: AudioTrack) {
