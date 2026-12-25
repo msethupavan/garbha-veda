@@ -110,11 +110,14 @@ import com.example.ui.screens.PlaySanctuaryMode
 import com.example.ui.screens.SanctuaryPlayScreen
 import com.example.ui.screens.WisdomScreen
 import com.example.ui.screens.WisdomTab
+import com.example.ui.screens.tabletRequestCode
 import com.example.ui.theme.GarbhaVedaTheme
 import com.example.ui.viewmodel.GarbhaViewModel
 import com.example.ui.viewmodel.GuestGarbhaViewModel
 import com.example.ui.viewmodel.SanctuaryTimerState
 import com.example.ui.viewmodel.UiState
+import com.example.wellness.AlarmGroup
+import com.example.wellness.CalmAlarm
 import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.MantraAudioPlayer
@@ -466,6 +469,28 @@ private fun AuthenticatedSanctuaryShell(
     }
 }
 
+/** A care reminder's alarm is keyed by title when first added, and by id once toggled. */
+private fun careAlarms(reminder: CareReminder): List<CalmAlarm> =
+    listOf(reminder.id.hashCode(), reminder.title.hashCode()).map { requestCode ->
+        CalmAlarm(
+            requestCode = requestCode,
+            group = AlarmGroup.CARE,
+            title = "Garbha Veda • ${reminder.parsedCategory().label}",
+            body = reminder.title,
+            hourOfDay = reminder.hourOfDay.toInt(),
+            minuteOfHour = reminder.minuteOfHour.toInt()
+        )
+    }
+
+private fun tabletAlarm(tablet: PrenatalTablet) = CalmAlarm(
+    requestCode = tabletRequestCode(tablet.id),
+    group = AlarmGroup.TABLET,
+    title = "Time for ${tablet.name} (${tablet.dosage})",
+    body = "${tablet.parsedMealTiming().label}${if (tablet.notes.isNotBlank()) " • ${tablet.notes}" else ""}",
+    hourOfDay = tablet.hourOfDay.toInt(),
+    minuteOfHour = tablet.minuteOfHour.toInt()
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SanctuaryScaffoldShell(
@@ -544,6 +569,22 @@ private fun SanctuaryScaffoldShell(
 
     val todayKey = todayDateKey()
     val todayLog = remember(healthLogs, todayKey) { healthLogs.firstOrNull { it.dateKey == todayKey } }
+
+    // Keep the alarms saved for after a reboot in line with the couple's current reminders
+    LaunchedEffect(reminders) {
+        if (reminders.isNotEmpty()) {
+            CalmReminderScheduler.syncSavedAlarms(
+                context, AlarmGroup.CARE, reminders.filter { it.enabled }.flatMap(::careAlarms)
+            )
+        }
+    }
+    LaunchedEffect(tablets) {
+        if (tablets.isNotEmpty()) {
+            CalmReminderScheduler.syncSavedAlarms(
+                context, AlarmGroup.TABLET, tablets.filter { it.reminderEnabled }.map(::tabletAlarm)
+            )
+        }
+    }
 
     // Keep ViewModel timerState.activeSound 100% synced with actual CalmSoundEngine state
     LaunchedEffect(activeAmbientSound) {

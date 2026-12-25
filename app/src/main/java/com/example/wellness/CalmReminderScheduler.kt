@@ -14,13 +14,33 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.local.GuestLocalStore
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import org.json.JSONObject
 import java.util.Calendar
+
+enum class AlarmGroup { CARE, TABLET }
+
+/** One daily alarm, as saved on the device so it can be set again after a reboot. */
+data class CalmAlarm(
+    val requestCode: Int,
+    val group: AlarmGroup,
+    val title: String,
+    val body: String,
+    val hourOfDay: Int,
+    val minuteOfHour: Int
+)
 
 object CalmReminderScheduler {
     const val CHANNEL_ID = "garbha_veda_calm_chimes"
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_BODY = "extra_body"
     const val EXTRA_NOTIF_ID = "extra_notif_id"
+
+    // Excluded from cloud backup in res/xml: these alarms belong to this device only.
+    private const val ALARM_PREFS = "garbha_veda_alarms"
+    private const val GUEST_OWNER = "guest"
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -52,14 +72,22 @@ object CalmReminderScheduler {
         } else true
     }
 
+    /**
+     * Android drops alarms when the phone restarts, so alarms with a [group] are also saved for
+     * [restoreAfterReboot]. Pass null for a stand-in alarm that another alarm will replace.
+     */
     fun scheduleDailyCalmReminder(
         context: Context,
         requestCode: Int,
         title: String,
         body: String,
         hourOfDay: Int,
-        minuteOfHour: Int
+        minuteOfHour: Int,
+        group: AlarmGroup?
     ) {
+        if (group != null) {
+            saveAlarm(context, CalmAlarm(requestCode, group, title, body, hourOfDay, minuteOfHour))
+        }
         ensureChannel(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, CalmReminderReceiver::class.java).apply {
@@ -95,15 +123,107 @@ object CalmReminderScheduler {
     }
 
     fun cancelReminder(context: Context, requestCode: Int) {
+        alarmPrefs(context).edit().remove(requestCode.toString()).apply()
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        val intent = Intent(context, CalmReminderReceiver::class.java)
-        val pendingIntent = PendingIntent.getBroadcast(
+        val pendingIntent = existingPendingIntent(context, requestCode) ?: return
+        alarmManager.cancel(pendingIntent)
+        // Also drop the intent itself, so existingPendingIntent() only finds live alarms
+        pendingIntent.cancel()
+    }
+
+    /** Sets the saved alarms again for whoever is still using the app on this device. */
+    fun restoreAfterReboot(context: Context) {
+        val owner = currentOwner(context) ?: return
+        savedAlarms(context).values
+            .filter { it.owner == owner }
+            .forEach { schedule(context, it.alarm) }
+    }
+
+    /**
+     * Brings saved alarms in line with the reminders currently switched on in [group]: drops ones
+     * deleted or switched off elsewhere (e.g. by the partner), and picks up changes and alarms set
+     * before alarms were saved. Never starts an alarm the user has not already had on this device.
+     *
+     * Only call this with a loaded, non-empty list; an empty one may just mean "still loading".
+     */
+    fun syncSavedAlarms(context: Context, group: AlarmGroup, active: List<CalmAlarm>) {
+        val owner = currentOwner(context) ?: return
+        val saved = savedAlarms(context)
+        val activeCodes = active.map { it.requestCode }.toSet()
+        saved.values
+            .filter { it.alarm.group == group && it.alarm.requestCode !in activeCodes }
+            .forEach { cancelReminder(context, it.alarm.requestCode) }
+
+        active.forEach { alarm ->
+            val savedAlarm = saved[alarm.requestCode]
+            val isSet = existingPendingIntent(context, alarm.requestCode) != null
+            val neverSet = savedAlarm == null && !isSet
+            val upToDate = savedAlarm == SavedAlarm(owner, alarm) && isSet
+            if (!neverSet && !upToDate) schedule(context, alarm)
+        }
+    }
+
+    private fun schedule(context: Context, alarm: CalmAlarm) = scheduleDailyCalmReminder(
+        context = context,
+        requestCode = alarm.requestCode,
+        title = alarm.title,
+        body = alarm.body,
+        hourOfDay = alarm.hourOfDay,
+        minuteOfHour = alarm.minuteOfHour,
+        group = alarm.group
+    )
+
+    private fun existingPendingIntent(context: Context, requestCode: Int): PendingIntent? =
+        PendingIntent.getBroadcast(
             context,
             requestCode,
-            intent,
+            Intent(context, CalmReminderReceiver::class.java),
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        ) ?: return
-        alarmManager.cancel(pendingIntent)
+        )
+
+    private data class SavedAlarm(val owner: String, val alarm: CalmAlarm)
+
+    private fun alarmPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+
+    private fun currentOwner(context: Context): String? =
+        Firebase.auth.currentUser?.uid
+            ?: GUEST_OWNER.takeIf { GuestLocalStore(context).isGuestSessionActive() }
+
+    private fun saveAlarm(context: Context, alarm: CalmAlarm) {
+        val owner = currentOwner(context) ?: return
+        val json = JSONObject()
+            .put("owner", owner)
+            .put("group", alarm.group.name)
+            .put("title", alarm.title)
+            .put("body", alarm.body)
+            .put("hour", alarm.hourOfDay)
+            .put("minute", alarm.minuteOfHour)
+        alarmPrefs(context).edit().putString(alarm.requestCode.toString(), json.toString()).apply()
+    }
+
+    private fun savedAlarms(context: Context): Map<Int, SavedAlarm> =
+        alarmPrefs(context).all.mapNotNull { (key, value) ->
+            runCatching {
+                val json = JSONObject(value as String)
+                val alarm = CalmAlarm(
+                    requestCode = key.toInt(),
+                    group = AlarmGroup.valueOf(json.getString("group")),
+                    title = json.getString("title"),
+                    body = json.getString("body"),
+                    hourOfDay = json.getInt("hour"),
+                    minuteOfHour = json.getInt("minute")
+                )
+                alarm.requestCode to SavedAlarm(json.getString("owner"), alarm)
+            }.getOrNull()
+        }.toMap()
+}
+
+class CalmReminderBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            CalmReminderScheduler.restoreAfterReboot(context)
+        }
     }
 }
 

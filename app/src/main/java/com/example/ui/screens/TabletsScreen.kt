@@ -79,6 +79,7 @@ import com.example.data.model.PrenatalTablet
 import com.example.data.model.TabletMealTiming
 import com.example.data.model.UserProfile
 import com.example.data.model.formatTime12Hour
+import com.example.wellness.AlarmGroup
 import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
@@ -97,7 +98,7 @@ private fun daySlotForHour(hour: Long): DaySlot = when {
     else -> DaySlot.NIGHT
 }
 
-private fun tabletRequestCode(tabletId: String): Int = ("tablet_$tabletId").hashCode()
+internal fun tabletRequestCode(tabletId: String): Int = ("tablet_$tabletId").hashCode()
 
 private data class TabletPreset(
     val label: String,
@@ -152,7 +153,8 @@ fun TabletsScreen(
                     title = "Time for ${tab.name} (${tab.dosage})",
                     body = "${tab.parsedMealTiming().label}${if (tab.notes.isNotBlank()) " • ${tab.notes}" else ""}",
                     hourOfDay = tab.hourOfDay.toInt(),
-                    minuteOfHour = tab.minuteOfHour.toInt()
+                    minuteOfHour = tab.minuteOfHour.toInt(),
+                    group = AlarmGroup.TABLET
                 )
             }
             onShowMessage("Tablet reminders active — gentle vibration pulses at each scheduled time.")
@@ -172,7 +174,8 @@ fun TabletsScreen(
                         title = "Time for ${tab.name} (${tab.dosage})",
                         body = "${tab.parsedMealTiming().label}${if (tab.notes.isNotBlank()) " • ${tab.notes}" else ""}",
                         hourOfDay = tab.hourOfDay.toInt(),
-                        minuteOfHour = tab.minuteOfHour.toInt()
+                        minuteOfHour = tab.minuteOfHour.toInt(),
+                        group = AlarmGroup.TABLET
                     )
                 } else {
                     CalmReminderScheduler.cancelReminder(context, tabletRequestCode(tab.id))
@@ -318,7 +321,8 @@ fun TabletsScreen(
                                         title = "Time for ${tablet.name} (${tablet.dosage})",
                                         body = "${tablet.parsedMealTiming().label}${if (tablet.notes.isNotBlank()) " • ${tablet.notes}" else ""}",
                                         hourOfDay = tablet.hourOfDay.toInt(),
-                                        minuteOfHour = tablet.minuteOfHour.toInt()
+                                        minuteOfHour = tablet.minuteOfHour.toInt(),
+                                        group = AlarmGroup.TABLET
                                     )
                                 } else {
                                     CalmReminderScheduler.cancelReminder(context, tabletRequestCode(tablet.id))
@@ -373,7 +377,8 @@ fun TabletsScreen(
                         title = "Time for $name ($dosage)",
                         body = "${mealTiming.label}${if (notes.isNotBlank()) " • $notes" else ""}",
                         hourOfDay = hour,
-                        minuteOfHour = minute
+                        minuteOfHour = minute,
+                        group = null // the synced tablet gets its own saved alarm above
                     )
                 }
                 showAddDialog = false
@@ -395,7 +400,8 @@ fun TabletsScreen(
                         title = "Time for $name ($dosage)",
                         body = "${mealTiming.label}${if (notes.isNotBlank()) " • $notes" else ""}",
                         hourOfDay = hour,
-                        minuteOfHour = minute
+                        minuteOfHour = minute,
+                        group = AlarmGroup.TABLET
                     )
                 }
                 editingTablet = null
