@@ -3,6 +3,8 @@ package com.example.wellness
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.PlaybackParams
+import android.media.audiofx.Equalizer
 import android.util.Log
 import com.example.data.model.GarbhaMantra
 import kotlinx.coroutines.CoroutineScope
@@ -44,8 +46,8 @@ data class MantraPlaybackState(
 )
 
 /**
- * Plays authentic human Sanskrit Vedic recitations fetched from Wikimedia Commons
- * (open-licensed Ogg Vorbis audio) with automatic on-device caching so repeat chants
+ * Plays human Sanskrit recitations fetched from Wikimedia Commons and the Internet Archive
+ * (openly licensed Ogg or MP3 audio) with automatic on-device caching so repeat chants
  * and subsequent sessions work offline without delay.
  *
  * Uses a monotonic [playbackToken] so tapping Stop or Pause immediately aborts
@@ -60,6 +62,8 @@ class MantraAudioPlayer(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var mediaPlayer: MediaPlayer? = null
+    private var softener: Equalizer? = null
+    private var fadeInJob: Job? = null
     private var loadJob: Job? = null
     private var progressJob: Job? = null
     private var pauseBetweenCyclesJob: Job? = null
@@ -116,7 +120,7 @@ class MantraAudioPlayer(
                 _state.update {
                     it.copy(
                         status = MantraPlayerStatus.ERROR,
-                        errorMessage = "Could not load Vedic recitation audio. Please check internet connection and tap Play to retry."
+                        errorMessage = "Could not load this recitation. Please check internet connection and tap Play to retry."
                     )
                 }
                 return@launch
@@ -235,7 +239,7 @@ class MantraAudioPlayer(
                             errorMessage = null
                         )
                     }
-                    prepared.start()
+                    startGently(prepared)
                     startProgressPolling()
                 }
                 setOnCompletionListener { completed ->
@@ -246,7 +250,7 @@ class MantraAudioPlayer(
                     val shouldContinue = (target == 0) || (snap.currentRepetition < target)
                     if (shouldContinue && currentFile != null) {
                         val nextRep = snap.currentRepetition + 1
-                        val pauseDelayMs = if (currentMantra?.isShortMantra == true) 1200L else 1800L
+                        val pauseDelayMs = BREATH_BETWEEN_REPETITIONS_MS
                         pauseBetweenCyclesJob?.cancel()
                         pauseBetweenCyclesJob = scope.launch {
                             delay(pauseDelayMs)
@@ -300,6 +304,55 @@ class MantraAudioPlayer(
         }
     }
 
+    /** Slightly slower, with sharp high tones eased and a fade-in, so a chant never starts abruptly. */
+    private fun startGently(player: MediaPlayer) {
+        player.setVolume(0f, 0f)
+        softener = softenHighTones(player.audioSessionId)
+        player.start()
+        try {
+            player.playbackParams = PlaybackParams().setSpeed(GENTLE_SPEED).setPitch(1f)
+        } catch (e: Exception) {
+            Log.w(TAG, "Gentle speed not supported: ${e.message}")
+        }
+        val fullVolume = currentMantra?.playbackVolume ?: 1f
+        fadeInJob = scope.launch {
+            for (step in 1..FADE_IN_STEPS) {
+                if (mediaPlayer !== player) return@launch
+                val level = fullVolume * step / FADE_IN_STEPS
+                try {
+                    player.setVolume(level, level)
+                } catch (_: Exception) {
+                    return@launch
+                }
+                delay(FADE_IN_MS / FADE_IN_STEPS)
+            }
+        }
+    }
+
+    /** Not every phone offers an equalizer; the chant still plays without it. */
+    private fun softenHighTones(audioSessionId: Int): Equalizer? {
+        var equalizer: Equalizer? = null
+        return try {
+            equalizer = Equalizer(0, audioSessionId)
+            val lowest = equalizer.bandLevelRange[0].toInt()
+            for (band in 0 until equalizer.numberOfBands) {
+                val centerHz = equalizer.getCenterFreq(band.toShort()) / 1000
+                val cutMillibels = when {
+                    centerHz >= 8000 -> -900
+                    centerHz >= 3000 -> -450
+                    else -> 0
+                }
+                equalizer.setBandLevel(band.toShort(), cutMillibels.coerceAtLeast(lowest).toShort())
+            }
+            equalizer.enabled = true
+            equalizer
+        } catch (e: Exception) {
+            Log.w(TAG, "Equalizer unavailable: ${e.message}")
+            equalizer?.release()
+            null
+        }
+    }
+
     private fun startProgressPolling() {
         stopProgressPolling()
         val myToken = playbackToken
@@ -348,6 +401,13 @@ class MantraAudioPlayer(
     }
 
     private fun releasePlayerOnly() {
+        fadeInJob?.cancel()
+        fadeInJob = null
+        try {
+            softener?.release()
+        } catch (_: Exception) {
+        }
+        softener = null
         val mp = mediaPlayer
         mediaPlayer = null
         if (mp != null) {
@@ -479,6 +539,10 @@ class MantraAudioPlayer(
     companion object {
         private const val TAG = "MantraAudioPlayer"
         private const val MAX_REDIRECTS = 6
+        private const val GENTLE_SPEED = 0.92f
+        private const val BREATH_BETWEEN_REPETITIONS_MS = 3000L
+        private const val FADE_IN_MS = 400L
+        private const val FADE_IN_STEPS = 10
         private const val WIKIMEDIA_USER_AGENT =
             "GarbhaVedaAndroid/3.0 (https://commons.wikimedia.org/wiki/Category:Mantra_Manjusha; pregnancy-sanctuary-app)"
     }

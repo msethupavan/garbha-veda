@@ -927,6 +927,11 @@ object GarbhaContentCatalog {
         )
     )
 
+    /** Her licence (CC BY-NC) needs this credit on screen, and allows the audio only while the app is non-commercial. */
+    private fun tapaswiCredit(recording: String, album: String): String =
+        "“${recording.replace('_', ' ')}” sung by Meena Murari Tapaswi • archive.org/details/$album • " +
+            "CC BY-NC 2.5 India (creativecommons.org/licenses/by-nc/2.5/in) • Played slightly slower and softer"
+
     val mantras: List<GarbhaMantra> = listOf(
         GarbhaMantra(
             id = "gayatri",
@@ -966,111 +971,116 @@ object GarbhaContentCatalog {
             pairedSound = CalmSoundCue.CHIMES
         ),
         GarbhaMantra(
-            id = "devi_suktam",
-            title = "Devi Suktam (Vedic Chant)",
-            scriptureSource = "Rigveda 10.125 • Mantra Manjusha",
+            id = "namo_devyai",
+            title = "Namo Devyai (Devi Stuti)",
+            scriptureSource = "Devi Mahatmya, Chapter 5",
             intentionTag = "Divine Mother & Grace",
             bestTime = "Morning / Garbha Sanskar",
-            devanagariVerse = "अहं रुद्रेभिर्वसुभिश्चराम्यहमादित्यैरुत विश्वदेवैः ।\nअहं मित्रावरुणोभा बिभर्म्यहमिन्द्राग्नी अहमश्विनोभा ॥",
-            sanskritVerse = "Ahaṁ rudrebhir vasubhiś carāmy aham ādityair uta viśvadevaiḥ, ahaṁ mitrāvaruṇobhā bibharmy aham indrāgnī aham aśvinobhā.",
-            englishMeaning = "Sacred Rigvedic hymn celebrating the nurturing, all-pervading feminine creative energy (Shakti) that sustains every life in the universe.",
-            garbhaBenefit = "Full traditional Vedic pandit recitation honoring motherhood, inner strength, and tranquil maternal grace.",
+            devanagariVerse = "नमो देव्यै महादेव्यै शिवायै सततं नमः ।\nनमः प्रकृत्यै भद्रायै नियताः प्रणताः स्म ताम् ॥",
+            sanskritVerse = "Namo devyai mahādevyai śivāyai satataṁ namaḥ, namaḥ prakṛtyai bhadrāyai niyatāḥ praṇatāḥ sma tām.",
+            englishMeaning = "We bow always to the great and gracious Mother, the kindly source of all nature; with steady hearts we bow to Her.",
+            garbhaBenefit = "A flowing hymn whose gentle refrain, namastasyai namo namaḥ, honours the Mother present in every living being.",
             audioUrls = listOf(
-                "https://commons.wikimedia.org/wiki/Special:FilePath/04-DEVI_SUKTHAM-MANTRA_MANJUSHA.ogg"
+                "https://archive.org/download/ShlokAndBhaktigeetDevi/Namastasye_Namastasye.mp3"
             ),
-            durationLabel = "2:46",
+            durationLabel = "3:35",
             isShortMantra = false,
-            reciterAttribution = "Chanted by Guru Sri K.S. Ramakrishna • Mantra Manjusha (Wikimedia Commons, CC BY 3.0)",
+            reciterAttribution = tapaswiCredit("Namastasye_Namastasye", "ShlokAndBhaktigeetDevi"),
+            playbackVolume = 0.63f,
             pairedSound = CalmSoundCue.RIVER
         ),
         GarbhaMantra(
-            id = "ganapathi_suktam",
-            title = "Ganapathi Suktam (Vedic Chant)",
-            scriptureSource = "Rigveda 2.23.1 • Taittiriya Samhita",
+            id = "ganapati_stotra",
+            title = "Ganapati Stotra (Pranamya Shirasa)",
+            scriptureSource = "Narada Purana • Sankatanashana Stotra",
             intentionTag = "Auspicious Beginnings",
             bestTime = "Morning",
-            devanagariVerse = "ॐ गणानां त्वा गणपतिं हवामहे कविं कवीनामुपमश्रवस्तमम् ।\nज्येष्ठराजं ब्रह्मणां ब्रह्मणस्पत आ नः शृण्वन्नूतिभिः सीद सादनम् ॥",
-            sanskritVerse = "Oṁ gaṇānāṁ tvā gaṇapatiṁ havāmahe kaviṁ kavīnām upamaśravastamam, jyeṣṭharājaṁ brahmaṇāṁ brahmaṇaspata ā naḥ śṛṇvann ūtibhiḥ sīda sādanam.",
-            englishMeaning = "We invoke Lord Ganapathi, the wise guide of all auspicious undertakings and harmony; may He bless our home and remove every obstacle on this sacred journey.",
-            garbhaBenefit = "Steady, grounded Vedic cadence ideal for starting the day with clarity, warmth, and joyful intention.",
+            devanagariVerse = "प्रणम्य शिरसा देवं गौरीपुत्रं विनायकम् ।\nभक्तावासं स्मरेन्नित्यमायुःकामार्थसिद्धये ॥",
+            sanskritVerse = "Praṇamya śirasā devaṁ gaurī-putraṁ vināyakam, bhaktāvāsaṁ smaren nityam āyuḥ-kāmārtha-siddhaye.",
+            englishMeaning = "Bowing the head to Vinayaka, the son of Gauri who dwells in the hearts of devotees, one should remember Him daily for long life and the fulfilment of good wishes.",
+            garbhaBenefit = "A well-loved family prayer to begin the day, remembering Ganesha by his twelve names.",
             audioUrls = listOf(
-                "https://commons.wikimedia.org/wiki/Special:FilePath/03-GANAPATHI_SUKTHA-MANTRA_MANJUSHA.ogg"
+                "https://archive.org/download/ShlokaAndBhaktigeetGanesh-MeenaTapaswi/MahaGanapati_Stotra.mp3"
             ),
-            durationLabel = "2:59",
+            durationLabel = "2:09",
             isShortMantra = false,
-            reciterAttribution = "Chanted by Guru Sri K.S. Ramakrishna • Mantra Manjusha (Wikimedia Commons, CC BY 3.0)",
+            reciterAttribution = tapaswiCredit("MahaGanapati_Stotra", "ShlokaAndBhaktigeetGanesh-MeenaTapaswi"),
             pairedSound = CalmSoundCue.CHIMES
         ),
         GarbhaMantra(
-            id = "pratah_suktam",
-            title = "Pratah Suktam (Dawn Blessing)",
-            scriptureSource = "Rigveda 7.41.1 • Mantra Manjusha",
+            id = "karagre_vasate",
+            title = "Karagre Vasate Lakshmi (Morning Prayer)",
+            scriptureSource = "Traditional Pratah Smarana",
             intentionTag = "Peaceful Morning",
-            bestTime = "Early Dawn",
-            devanagariVerse = "प्रातरग्निं प्रातरिन्द्रं हवामहे प्रातर्मित्रावरुणा प्रातरश्विना ।\nप्रातर्भगं पूषणं ब्रह्मणस्पतिं प्रातः सोममुत रुद्रं हुवेम ॥",
-            sanskritVerse = "Prātar agniṁ prātar indraṁ havāmahe prātar mitrāvaruṇā prātar aśvinā, prātar bhagaṁ pūṣaṇaṁ brahmaṇaspatiṁ prātaḥ somam uta rudraṁ huvema.",
-            englishMeaning = "At dawn we invoke sacred warmth, vitality, auspicious fortune, and gentle healing to fill our household and day with peace.",
-            garbhaBenefit = "A classic sunrise Vedic invocation to listen to with eyes closed while sipping warm water or enjoying morning light.",
+            bestTime = "On Waking",
+            devanagariVerse = "कराग्रे वसते लक्ष्मीः करमूले सरस्वती ।\nकरमध्ये तु गोविन्दः प्रभाते करदर्शनम् ॥",
+            sanskritVerse = "Karāgre vasate lakṣmīḥ kara-mūle sarasvatī, kara-madhye tu govindaḥ prabhāte kara-darśanam.",
+            englishMeaning = "Lakshmi dwells at the fingertips, Saraswati at the base of the hand and Govinda in its centre; so look upon your hands at dawn.",
+            garbhaBenefit = "Traditionally said on waking, while looking softly at the open palms before getting out of bed.",
             audioUrls = listOf(
-                "https://commons.wikimedia.org/wiki/Special:FilePath/02-PRATHAHA_SUKTHAM-MANTRA_MANJUSHA.ogg"
+                "https://archive.org/download/ShlokAndBhaktigeetDevi/Karagre_Vasate_Lakshmi.mp3"
             ),
-            durationLabel = "2:25",
-            isShortMantra = false,
-            reciterAttribution = "Chanted by Guru Sri K.S. Ramakrishna • Mantra Manjusha (Wikimedia Commons, CC BY 3.0)",
+            durationLabel = "0:15",
+            isShortMantra = true,
+            reciterAttribution = tapaswiCredit("Karagre_Vasate_Lakshmi", "ShlokAndBhaktigeetDevi"),
+            playbackVolume = 0.68f,
             pairedSound = CalmSoundCue.BREEZE
         ),
         GarbhaMantra(
-            id = "vasudevaya",
-            title = "Om Namo Bhagavate Vasudevaya",
-            scriptureSource = "Srimad Bhagavata Purana",
-            intentionTag = "Prahlada's Womb Peace",
+            id = "vasudeva_sutam",
+            title = "Vasudeva Sutam Devam",
+            scriptureSource = "Krishnashtakam",
+            intentionTag = "Mother Devaki's Joy",
             bestTime = "Afternoon / Bedtime",
-            devanagariVerse = "ॐ नमो भगवते वासुदेवाय ॥",
-            sanskritVerse = "Oṁ namo bhagavate vāsudevāya.",
-            englishMeaning = "I bow with love and surrender to the serene, all-pervading indwelling light present within every living being.",
-            garbhaBenefit = "The beloved twelve-syllable (Dwadasakshara) mantra Sage Narada shared with Mother Kayadhu while young Prahlada listened in the womb.",
+            devanagariVerse = "वसुदेवसुतं देवं कंसचाणूरमर्दनम् ।\nदेवकीपरमानन्दं कृष्णं वन्दे जगद्गुरुम् ॥",
+            sanskritVerse = "Vasudeva-sutaṁ devaṁ kaṁsa-cāṇūra-mardanam, devakī-paramānandaṁ kṛṣṇaṁ vande jagad-gurum.",
+            englishMeaning = "I bow to Krishna, teacher of the world, the divine son of Vasudeva who overcame Kamsa and Chanura, and the supreme joy of his mother Devaki.",
+            garbhaBenefit = "A short, easy verse to sing to your little one, celebrating the joy a child brings to a mother.",
             audioUrls = listOf(
-                "https://commons.wikimedia.org/wiki/Special:FilePath/Om_Namo_Bhagavate_Vasudevaya_Pronunciation.oga"
+                "https://archive.org/download/ShlokaAndBhaktigeetVishnuRamAndKrishna/Vasudev_Sutam_Devam.mp3"
             ),
-            durationLabel = "0:04",
+            durationLabel = "0:19",
             isShortMantra = true,
-            reciterAttribution = "Authentic Sanskrit Pronunciation • Wikimedia Commons (CC BY-SA 3.0)",
+            reciterAttribution = tapaswiCredit("Vasudev_Sutam_Devam", "ShlokaAndBhaktigeetVishnuRamAndKrishna"),
+            playbackVolume = 0.61f,
             pairedSound = CalmSoundCue.RAIN
         ),
         GarbhaMantra(
-            id = "purusha_suktam",
-            title = "Purusha Suktam (Vedic Chant)",
-            scriptureSource = "Rigveda 10.90 • Mantra Manjusha",
-            intentionTag = "Cosmic Harmony",
+            id = "shantakaram",
+            title = "Shantakaram (Vishnu Dhyanam)",
+            scriptureSource = "Vishnu Sahasranama • Dhyana Shloka",
+            intentionTag = "Deep Peace",
             bestTime = "Midday Rest",
-            devanagariVerse = "सहस्रशीर्षा पुरुषः सहस्राक्षः सहस्रपात् ।\nस भूमिं विश्वतो वृत्वाऽत्यतिष्ठद्दशाङ्गुलम् ॥",
-            sanskritVerse = "Sahasra-śīrṣā puruṣaḥ sahasrākṣaḥ sahasrapāt, sa bhūmiṁ viśvato vṛtvā'tyatiṣṭhad daśāṅgulam.",
-            englishMeaning = "Revered Rigvedic hymn contemplating the boundless cosmic harmony uniting all life, nature, and consciousness.",
-            garbhaBenefit = "Deep, resonant 4-minute traditional recitation ideal for Eyes-Closed Dim Mode afternoon rest.",
+            devanagariVerse = "शान्ताकारं भुजगशयनं पद्मनाभं सुरेशं\nविश्वाधारं गगनसदृशं मेघवर्णं शुभाङ्गम् ।\nलक्ष्मीकान्तं कमलनयनं योगिभिर्ध्यानगम्यं\nवन्दे विष्णुं भवभयहरं सर्वलोकैकनाथम् ॥",
+            sanskritVerse = "Śāntākāraṁ bhujaga-śayanaṁ padmanābhaṁ sureśaṁ, viśvādhāraṁ gagana-sadṛśaṁ megha-varṇaṁ śubhāṅgam, lakṣmī-kāntaṁ kamala-nayanaṁ yogibhir dhyāna-gamyaṁ, vande viṣṇuṁ bhava-bhaya-haraṁ sarva-lokaika-nātham.",
+            englishMeaning = "I bow to Vishnu, whose form is peace itself, who rests upon the serpent and holds up the universe; lotus-eyed, vast as the sky, the remover of worldly fear.",
+            garbhaBenefit = "It opens with the word for peace, making it a natural companion for Eyes-Closed Dim Mode rest.",
             audioUrls = listOf(
-                "https://commons.wikimedia.org/wiki/Special:FilePath/05-PURUSHA_SUKTHAM-MANTRA_MANJUSHA.ogg"
+                "https://archive.org/download/ShlokaAndBhaktigeetVishnuRamAndKrishna/Shaantaakaram_Bhujagashayanam.mp3"
             ),
-            durationLabel = "4:09",
-            isShortMantra = false,
-            reciterAttribution = "Chanted by Guru Sri K.S. Ramakrishna • Mantra Manjusha (Wikimedia Commons, CC BY 3.0)",
+            durationLabel = "0:32",
+            isShortMantra = true,
+            reciterAttribution = tapaswiCredit("Shaantaakaram_Bhujagashayanam", "ShlokaAndBhaktigeetVishnuRamAndKrishna"),
+            playbackVolume = 0.65f,
             pairedSound = CalmSoundCue.RIVER
         ),
         GarbhaMantra(
-            id = "sree_suktam",
-            title = "Sri Suktam (Auspicious Grace)",
-            scriptureSource = "Rigveda Khilani • Mantra Manjusha",
+            id = "mahalakshmi_ashtakam",
+            title = "Mahalakshmi Ashtakam",
+            scriptureSource = "Padma Purana (traditional)",
             intentionTag = "Abundance & Serenity",
             bestTime = "Evening / Dusk",
-            devanagariVerse = "हिरण्यवर्णां हरिणीं सुवर्णरजतस्रजाम् ।\nचन्द्रां हिरण्मयीं लक्ष्मीं जातवेदो म आवह ॥",
-            sanskritVerse = "Hiraṇya-varṇāṁ hariṇīṁ suvarṇa-rajata-srajām, candrāṁ hiraṇmayīṁ lakṣmīṁ jātavedo ma āvaha.",
-            englishMeaning = "Traditional Vedic hymn invoking radiant serenity, auspicious wellbeing, and gentle nourishment into the family home.",
-            garbhaBenefit = "A calming 9-minute evening recitation for Maa and Pita to unwind away from screens before sleep.",
+            devanagariVerse = "नमस्तेऽस्तु महामाये श्रीपीठे सुरपूजिते ।\nशङ्खचक्रगदाहस्ते महालक्ष्मि नमोऽस्तु ते ॥",
+            sanskritVerse = "Namas te'stu mahāmāye śrī-pīṭhe sura-pūjite, śaṅkha-cakra-gadā-haste mahālakṣmi namo'stu te.",
+            englishMeaning = "Salutations to You, great Mahamaya, seated on the throne of prosperity and honoured by the gods; Mahalakshmi, who holds the conch, discus and mace, I bow to You.",
+            garbhaBenefit = "Eight short verses to share as a family at lamp-lighting time in the evening.",
             audioUrls = listOf(
-                "https://commons.wikimedia.org/wiki/Special:FilePath/06-SREE_SUKTHAM-MANTRA_MANJUSHA.ogg"
+                "https://archive.org/download/ShlokAndBhaktigeetDevi/Shrimahalakshmi_Stotra.mp3"
             ),
-            durationLabel = "9:30",
+            durationLabel = "1:41",
             isShortMantra = false,
-            reciterAttribution = "Chanted by Guru Sri K.S. Ramakrishna • Mantra Manjusha (Wikimedia Commons, CC BY 3.0)",
+            reciterAttribution = tapaswiCredit("Shrimahalakshmi_Stotra", "ShlokAndBhaktigeetDevi"),
+            playbackVolume = 0.34f,
             pairedSound = CalmSoundCue.RAIN
         )
     )
@@ -1090,7 +1100,9 @@ data class GarbhaMantra(
     val durationLabel: String,
     val isShortMantra: Boolean,
     val reciterAttribution: String,
-    val pairedSound: CalmSoundCue
+    val pairedSound: CalmSoundCue,
+    /** Evens out recordings made at different levels; 1 is full volume. */
+    val playbackVolume: Float = 1f
 )
 
 
