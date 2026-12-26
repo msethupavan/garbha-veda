@@ -749,7 +749,8 @@ class GarbhaRepository(
                 .collection("health_logs").document(dateKey)
             val safeWater = waterGlasses.coerceIn(0L, 25L)
             val safeKicks = kickCount.coerceIn(0L, 300L)
-            val safeSleep = sleepHours?.coerceIn(0.0, 24.0)
+            val moodIsPlaceholder = mood == null && existingLog?.hasPlaceholderMood() == true
+            val safeSleep = sleepHours?.let { DailyHealthLog.sleepToStore(it, moodIsPlaceholder) }
             val safeScreenFree = screenFreeMinutes.coerceIn(0L, 1440L)
             val safeWeight = weightKg?.coerceIn(25.0, 250.0)
             val safeBp = bloodPressure?.trim()?.take(20)?.takeIf { it.isNotEmpty() }
@@ -798,8 +799,11 @@ class GarbhaRepository(
                     if (complete || e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
                     // Rules from before December 2026 refuse a day without sleep and mood. Without
                     // this, water, kicks and tablets could not be saved until new rules are live.
-                    val placeholders = mapOf("sleepHours" to 0.0, "mood" to MaternalMood.SERENE.name)
-                    docRef.set(placeholders + payload).await()
+                    val placeholders = mapOf(
+                        "sleepHours" to DailyHealthLog.sleepToStore(safeSleep ?: 0.0, moodIsPlaceholder = mood == null),
+                        "mood" to (mood ?: MaternalMood.SERENE).name
+                    )
+                    docRef.set(payload + placeholders).await()
                 }
             }
             Result.success(Unit)

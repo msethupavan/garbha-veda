@@ -219,10 +219,25 @@ data class DailyHealthLog(
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
-    fun parsedMood(): MaternalMood? = MaternalMood.fromRaw(mood)
+    fun parsedMood(): MaternalMood? = if (hasPlaceholderMood()) null else MaternalMood.fromRaw(mood)
 
-    /** Zero stands for "not entered" on days saved while the older database rules were live. */
-    fun enteredSleepHours(): Double? = sleepHours?.takeIf { it > 0.0 }
+    fun enteredSleepHours(): Double? = sleepHours?.let(::toHundredths)?.takeIf { it > 0.0 }
+
+    fun hasPlaceholderMood(): Boolean = sleepHours != null && Math.round(sleepHours * 1000) % 10 == 1L
+
+    companion object {
+        /*
+         * Database rules from before December 2026 refuse a day without sleep and mood. Until newer
+         * rules are live, such a day is saved with 0 hours and a Serene mood, and with 0.001 added
+         * to the hours to say that she did not choose that mood.
+         */
+        private const val PLACEHOLDER_MOOD_MARK = 0.001
+
+        fun sleepToStore(sleepHours: Double, moodIsPlaceholder: Boolean): Double =
+            toHundredths(sleepHours.coerceIn(0.0, 23.99)) + if (moodIsPlaceholder) PLACEHOLDER_MOOD_MARK else 0.0
+
+        private fun toHundredths(hours: Double): Double = Math.round(hours * 100) / 100.0
+    }
 }
 
 @Keep
