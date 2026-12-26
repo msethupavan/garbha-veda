@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,17 +23,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.Mood
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,11 +57,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.DailyHealthLog
+import com.example.data.model.MaternalMood
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.UserProfile
 import com.example.data.model.dateKeyDaysAgo
 import com.example.data.model.formatDateKeyReadable
 import com.example.i18n.ExtendedStrings
+import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
 import com.example.i18n.localizedLabel
 import com.example.ui.theme.CalmWaterTeal
@@ -85,9 +92,12 @@ fun HistoryScreen(
     tablets: List<PrenatalTablet>,
     haptics: WarmHapticEngine,
     isGuestMode: Boolean,
+    onAddToDay: (dateKey: String, sleepHours: Double?, mood: MaternalMood?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ext = LocalExtendedStrings.current
+    var addingSleepTo by remember { mutableStateOf<String?>(null) }
+    var addingMoodTo by remember { mutableStateOf<String?>(null) }
     var filter by remember { mutableStateOf(HistoryFilter.ALL) }
     val sortedLogs = remember(healthLogs) { healthLogs.sortedByDescending { it.dateKey } }
     val last7Days = remember(sortedLogs) {
@@ -181,11 +191,35 @@ fun HistoryScreen(
                     DailyHistoryCard(
                         log = log,
                         scheduledTabletCount = tablets.size,
-                        filter = filter
+                        filter = filter,
+                        onAddSleep = { addingSleepTo = log.dateKey },
+                        onAddMood = { addingMoodTo = log.dateKey }
                     )
                 }
             }
         }
+    }
+
+    addingSleepTo?.let { dateKey ->
+        SleepHoursDialog(
+            onSave = { hours ->
+                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                onAddToDay(dateKey, hours, null)
+                addingSleepTo = null
+            },
+            onDismiss = { addingSleepTo = null }
+        )
+    }
+    addingMoodTo?.let { dateKey ->
+        MoodDialog(
+            selected = null,
+            onSelect = { mood ->
+                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                onAddToDay(dateKey, null, mood)
+                addingMoodTo = null
+            },
+            onDismiss = { addingMoodTo = null }
+        )
     }
 }
 
@@ -385,10 +419,14 @@ private fun SummaryStatPill(
 private fun DailyHistoryCard(
     log: DailyHealthLog,
     scheduledTabletCount: Int,
-    filter: HistoryFilter
+    filter: HistoryFilter,
+    onAddSleep: () -> Unit,
+    onAddMood: () -> Unit
 ) {
     val ext = LocalExtendedStrings.current
+    val care = LocalCareStrings.current
     val mood = log.parsedMood()
+    val sleepHours = log.enteredSleepHours()
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
@@ -414,7 +452,7 @@ private fun DailyHistoryCard(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Surface(
+                if (mood != null) Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     shape = RoundedCornerShape(50)
                 ) {
@@ -444,11 +482,13 @@ private fun DailyHistoryCard(
                         text = "${log.kickCount} ${ext.historyTotalKicks}",
                         tint = LotusPink
                     )
-                    MetricChip(
-                        icon = Icons.Filled.Bedtime,
-                        text = "${log.sleepHours}${ext.hrsShort} ${ext.historySleep}",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                    if (sleepHours != null) {
+                        MetricChip(
+                            icon = Icons.Filled.Bedtime,
+                            text = "$sleepHours${ext.hrsShort} ${ext.historySleep}",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     MetricChip(
                         icon = Icons.Filled.SelfImprovement,
                         text = "${log.screenFreeMinutes}${ext.minShort} ${ext.historyCalmMins}",
@@ -468,6 +508,15 @@ private fun DailyHistoryCard(
                             tint = MaterialTheme.colorScheme.secondary
                         )
                     }
+                }
+            }
+
+            if (filter != HistoryFilter.TABLETS) {
+                if (sleepHours == null) {
+                    NotAddedRow(Icons.Filled.Bedtime, ext.historySleep, "history_add_sleep_${log.dateKey}", onAddSleep)
+                }
+                if (mood == null) {
+                    NotAddedRow(Icons.Filled.Mood, care.mood, "history_add_mood_${log.dateKey}", onAddMood)
                 }
             }
 
@@ -576,6 +625,31 @@ private fun DailyHistoryCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NotAddedRow(icon: ImageVector, label: String, testTag: String, onAdd: () -> Unit) {
+    val care = LocalCareStrings.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = care.notAdded,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        FilledTonalButton(onClick = onAdd, modifier = Modifier.testTag(testTag)) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(care.add)
         }
     }
 }

@@ -211,12 +211,12 @@
         },
         "sleepHours": {
           "type": "number",
-          "description": "Hours of rest and sleep logged."
+          "description": "Hours of sleep. Left out until the mother enters it."
         },
         "mood": {
           "type": "string",
           "enum": ["SERENE", "JOYFUL", "GRATEFUL", "TIRED", "RESTLESS"],
-          "description": "Mother's emotional state."
+          "description": "Mother's emotional state. Left out until she chooses it."
         },
         "vitaminsTaken": {
           "type": "boolean",
@@ -263,8 +263,6 @@
         "dateKey",
         "waterGlasses",
         "kickCount",
-        "sleepHours",
-        "mood",
         "vitaminsTaken",
         "screenFreeMinutes",
         "updatedByUid",

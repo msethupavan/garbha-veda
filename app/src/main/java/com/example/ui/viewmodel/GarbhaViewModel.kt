@@ -248,8 +248,8 @@ class GarbhaViewModel(
             existing = existing,
             water = nextWater,
             kicks = existing?.kickCount ?: 0L,
-            sleep = existing?.sleepHours ?: 7.5,
-            mood = existing?.parsedMood() ?: MaternalMood.SERENE,
+            sleep = existing?.sleepHours,
+            mood = existing?.parsedMood(),
             vitamins = existing?.vitaminsTaken ?: false,
             screenFree = existing?.screenFreeMinutes ?: 0L
         )
@@ -264,8 +264,8 @@ class GarbhaViewModel(
             existing = existing,
             water = existing?.waterGlasses ?: 0L,
             kicks = nextKicks,
-            sleep = existing?.sleepHours ?: 7.5,
-            mood = existing?.parsedMood() ?: MaternalMood.SERENE,
+            sleep = existing?.sleepHours,
+            mood = existing?.parsedMood(),
             vitamins = existing?.vitaminsTaken ?: false,
             screenFree = existing?.screenFreeMinutes ?: 0L
         )
@@ -279,7 +279,7 @@ class GarbhaViewModel(
             existing = existing,
             water = existing?.waterGlasses ?: 0L,
             kicks = existing?.kickCount ?: 0L,
-            sleep = existing?.sleepHours ?: 7.5,
+            sleep = existing?.sleepHours,
             mood = mood,
             vitamins = existing?.vitaminsTaken ?: false,
             screenFree = existing?.screenFreeMinutes ?: 0L
@@ -294,14 +294,14 @@ class GarbhaViewModel(
             existing = existing,
             water = existing?.waterGlasses ?: 0L,
             kicks = existing?.kickCount ?: 0L,
-            sleep = existing?.sleepHours ?: 7.5,
-            mood = existing?.parsedMood() ?: MaternalMood.SERENE,
+            sleep = existing?.sleepHours,
+            mood = existing?.parsedMood(),
             vitamins = !(existing?.vitaminsTaken ?: false),
             screenFree = existing?.screenFreeMinutes ?: 0L
         )
     }
 
-    fun updateVitals(sleepHours: Double, weightKg: Double?, bloodPressure: String?) {
+    fun updateVitals(sleepHours: Double?, weightKg: Double?, bloodPressure: String?) {
         val journey = currentJourney() ?: return
         val existing = todayHealthLog()
         viewModelScope.launch {
@@ -312,7 +312,7 @@ class GarbhaViewModel(
                 waterGlasses = existing?.waterGlasses ?: 0L,
                 kickCount = existing?.kickCount ?: 0L,
                 sleepHours = sleepHours,
-                mood = existing?.parsedMood() ?: MaternalMood.SERENE,
+                mood = existing?.parsedMood(),
                 vitaminsTaken = existing?.vitaminsTaken ?: false,
                 screenFreeMinutes = existing?.screenFreeMinutes ?: 0L,
                 weightKg = weightKg,
@@ -323,13 +323,29 @@ class GarbhaViewModel(
         }
     }
 
+    /** Fills in sleep or mood for a past day, from History. */
+    fun addToDay(dateKey: String, sleepHours: Double?, mood: MaternalMood?) {
+        val journey = currentJourney() ?: return
+        val existing = healthLogFor(dateKey) ?: return
+        saveHealth(
+            journey = journey,
+            existing = existing,
+            water = existing.waterGlasses,
+            kicks = existing.kickCount,
+            sleep = sleepHours ?: existing.sleepHours,
+            mood = mood ?: existing.parsedMood(),
+            vitamins = existing.vitaminsTaken,
+            screenFree = existing.screenFreeMinutes
+        )
+    }
+
     private fun saveHealth(
         journey: PregnancyJourney,
         existing: DailyHealthLog?,
         water: Long,
         kicks: Long,
-        sleep: Double,
-        mood: MaternalMood,
+        sleep: Double?,
+        mood: MaternalMood?,
         vitamins: Boolean,
         screenFree: Long
     ) {
@@ -400,8 +416,8 @@ class GarbhaViewModel(
             existing = existing,
             water = existing?.waterGlasses ?: 0L,
             kicks = existing?.kickCount ?: 0L,
-            sleep = existing?.sleepHours ?: 7.5,
-            mood = existing?.parsedMood() ?: MaternalMood.SERENE,
+            sleep = existing?.sleepHours,
+            mood = existing?.parsedMood(),
             vitamins = existing?.vitaminsTaken ?: false,
             screenFree = nextToday
         )
@@ -454,8 +470,8 @@ class GarbhaViewModel(
                 existingLog = existing,
                 waterGlasses = existing?.waterGlasses ?: 0L,
                 kickCount = existing?.kickCount ?: 0L,
-                sleepHours = existing?.sleepHours ?: 7.5,
-                mood = existing?.parsedMood() ?: MaternalMood.SERENE,
+                sleepHours = existing?.sleepHours,
+                mood = existing?.parsedMood(),
                 vitaminsTaken = existing?.vitaminsTaken ?: false,
                 screenFreeMinutes = existing?.screenFreeMinutes ?: 0L,
                 completedRoutineTitles = updatedRoutines
@@ -632,8 +648,8 @@ class GarbhaViewModel(
                 existingLog = existing,
                 waterGlasses = existing?.waterGlasses ?: 0L,
                 kickCount = existing?.kickCount ?: 0L,
-                sleepHours = existing?.sleepHours ?: 7.5,
-                mood = existing?.parsedMood() ?: MaternalMood.SERENE,
+                sleepHours = existing?.sleepHours,
+                mood = existing?.parsedMood(),
                 vitaminsTaken = updatedTablets.isNotEmpty(),
                 screenFreeMinutes = existing?.screenFreeMinutes ?: 0L,
                 takenTabletNames = updatedTablets
@@ -732,8 +748,8 @@ class GarbhaViewModel(
                     dateKey = dateKey,
                     waterGlasses = existing?.waterGlasses ?: 0L,
                     kickCount = nextDailyKicks,
-                    sleepHours = existing?.sleepHours ?: 7.5,
-                    mood = existing?.parsedMood() ?: MaternalMood.SERENE,
+                    sleepHours = existing?.sleepHours,
+                    mood = existing?.parsedMood(),
                     vitaminsTaken = existing?.vitaminsTaken ?: false,
                     screenFreeMinutes = existing?.screenFreeMinutes ?: 0L
                 )

@@ -8,7 +8,6 @@ import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
 import com.example.data.model.KickSession
 import com.example.data.model.KickStrength
-import com.example.data.model.MaternalMood
 import com.example.data.model.MilestoneCategory
 import com.example.data.model.MilestoneNote
 import com.example.data.model.ParentRole
@@ -122,8 +121,8 @@ class GuestLocalStore(context: Context) {
                 put("dateKey", log.dateKey)
                 put("waterGlasses", log.waterGlasses)
                 put("kickCount", log.kickCount)
-                put("sleepHours", log.sleepHours)
-                put("mood", log.mood)
+                if (log.sleepHours != null) put("sleepHours", log.sleepHours)
+                if (log.mood != null) put("mood", log.mood)
                 put("vitaminsTaken", log.vitaminsTaken)
                 put("screenFreeMinutes", log.screenFreeMinutes)
                 if (log.weightKg != null) put("weightKg", log.weightKg)
@@ -148,8 +147,8 @@ class GuestLocalStore(context: Context) {
                     dateKey = obj.optString("dateKey"),
                     waterGlasses = obj.optLong("waterGlasses", 0L),
                     kickCount = obj.optLong("kickCount", 0L),
-                    sleepHours = obj.optDouble("sleepHours", 7.5),
-                    mood = obj.optString("mood", MaternalMood.SERENE.name),
+                    sleepHours = if (obj.has("sleepHours")) obj.optDouble("sleepHours") else null,
+                    mood = if (obj.has("mood")) obj.optString("mood") else null,
                     vitaminsTaken = obj.optBoolean("vitaminsTaken", false),
                     screenFreeMinutes = obj.optLong("screenFreeMinutes", 0L),
                     weightKg = if (obj.has("weightKg") && !obj.isNull("weightKg")) obj.optDouble("weightKg") else null,

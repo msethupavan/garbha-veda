@@ -31,8 +31,8 @@ enum class MaternalMood(val label: String, val guidance: String) {
     RESTLESS("Restless", "Try 5 minutes of Lotus Breath with warm rain sounds.");
 
     companion object {
-        fun fromRaw(raw: String?): MaternalMood =
-            entries.firstOrNull { it.name == raw } ?: SERENE
+        /** Null when she has not chosen a mood. */
+        fun fromRaw(raw: String?): MaternalMood? = entries.firstOrNull { it.name == raw }
     }
 }
 
@@ -205,8 +205,10 @@ data class DailyHealthLog(
     val dateKey: String = todayDateKey(),
     val waterGlasses: Long = 0L,
     val kickCount: Long = 0L,
-    val sleepHours: Double = 7.5,
-    val mood: String = MaternalMood.SERENE.name,
+    /** Null until she enters it. Must never be filled in for her. */
+    val sleepHours: Double? = null,
+    /** Null until she chooses it. Must never be filled in for her. */
+    val mood: String? = null,
     val vitaminsTaken: Boolean = false,
     val screenFreeMinutes: Long = 0L,
     val weightKg: Double? = null,
@@ -217,7 +219,10 @@ data class DailyHealthLog(
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
-    fun parsedMood(): MaternalMood = MaternalMood.fromRaw(mood)
+    fun parsedMood(): MaternalMood? = MaternalMood.fromRaw(mood)
+
+    /** Zero stands for "not entered" on days saved while the older database rules were live. */
+    fun enteredSleepHours(): Double? = sleepHours?.takeIf { it > 0.0 }
 }
 
 @Keep

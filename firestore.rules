@@ -104,8 +104,8 @@ service cloud.firestore {
              data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
              data.waterGlasses is int && data.waterGlasses >= 0 && data.waterGlasses <= 25 &&
              data.kickCount is int && data.kickCount >= 0 && data.kickCount <= 300 &&
-             data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24 &&
-             data.mood is string && data.mood in ['SERENE', 'JOYFUL', 'GRATEFUL', 'TIRED', 'RESTLESS'] &&
+             (!('sleepHours' in data) || (data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24)) &&
+             (!('mood' in data) || (data.mood is string && data.mood in ['SERENE', 'JOYFUL', 'GRATEFUL', 'TIRED', 'RESTLESS'])) &&
              data.vitaminsTaken is bool &&
              data.screenFreeMinutes is int && data.screenFreeMinutes >= 0 && data.screenFreeMinutes <= 1440 &&
              (!('weightKg' in data) || data.weightKg == null || (data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 250)) &&
@@ -356,7 +356,7 @@ service cloud.firestore {
                          isValidId(logId) &&
                          incoming().keys().hasAll([
                            'journeyId', 'memberUids', 'dateKey', 'waterGlasses', 'kickCount',
-                           'sleepHours', 'mood', 'vitaminsTaken', 'screenFreeMinutes',
+                           'vitaminsTaken', 'screenFreeMinutes',
                            'updatedByUid', 'createdAt', 'updatedAt'
                          ]) &&
                          incoming().keys().hasOnly([

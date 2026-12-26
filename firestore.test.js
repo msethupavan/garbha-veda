@@ -566,6 +566,27 @@ test("Daily history logs store takenTabletNames and completedRoutineTitles acros
     })
   );
 
+  // Sleep and mood are left out until the mother enters them, then added later
+  const noSleepOrMood = {
+    journeyId: JOURNEY_ID,
+    memberUids: [MOTHER_UID, FATHER_UID],
+    dateKey: "2026-12-11",
+    waterGlasses: 1,
+    kickCount: 0,
+    vitaminsTaken: false,
+    screenFreeMinutes: 0,
+    updatedByUid: MOTHER_UID,
+    createdAt: created,
+    updatedAt: created,
+  };
+  const waterOnlyDay = motherDb.collection("journeys").doc(JOURNEY_ID).collection("health_logs").doc("2026-12-11");
+  await assertFails(waterOnlyDay.set({ ...noSleepOrMood, mood: "ANGRY" }));
+  await assertFails(waterOnlyDay.set({ ...noSleepOrMood, sleepHours: 25 }));
+  await assertSucceeds(waterOnlyDay.set(noSleepOrMood));
+  await assertSucceeds(
+    waterOnlyDay.update({ mood: "TIRED", sleepHours: 6.5, updatedByUid: MOTHER_UID, updatedAt: pastTime(1000) })
+  );
+
   // Update takenTabletNames on the same day
   await assertSucceeds(
     fatherDb.collection("journeys").doc(JOURNEY_ID).collection("health_logs").doc("2026-12-12").update({

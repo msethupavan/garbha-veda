@@ -98,6 +98,7 @@ import com.example.data.model.PrenatalTablet
 import com.example.data.model.UserProfile
 import com.example.data.model.formatEpochDay
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
 import com.example.i18n.localizedLabel
 import com.example.ui.theme.CalmWaterTeal
@@ -123,7 +124,7 @@ fun JourneyHomeScreen(
     onRecordKick: () -> Unit,
     onSelectMood: (MaternalMood) -> Unit,
     onToggleVitamins: () -> Unit,
-    onUpdateVitals: (Double, Double?, String?) -> Unit,
+    onUpdateVitals: (Double?, Double?, String?) -> Unit,
     onSendBlessing: (String) -> Unit,
     onOpenSanctuary: () -> Unit,
     onOpenPranayama: () -> Unit,
@@ -141,6 +142,7 @@ fun JourneyHomeScreen(
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val ext = LocalExtendedStrings.current
+    val care = LocalCareStrings.current
     val actualWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyWeek() }
     val actualDaysIntoWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyDaysIntoWeek() }
     var inspectedWeek by remember(actualWeek) { mutableIntStateOf(actualWeek) }
@@ -152,8 +154,8 @@ fun JourneyHomeScreen(
 
     val waterCount = (todayLog?.waterGlasses ?: 0L).toInt()
     val kickCount = (todayLog?.kickCount ?: 0L).toInt()
-    val sleepHours = todayLog?.sleepHours ?: 7.5
-    val mood = todayLog?.parsedMood() ?: MaternalMood.SERENE
+    val sleepHours = todayLog?.enteredSleepHours()
+    val mood = todayLog?.parsedMood()
     val vitaminsTaken = todayLog?.vitaminsTaken ?: false
     val screenFreeMins = (todayLog?.screenFreeMinutes ?: 0L).toInt()
     val screenFreeGoal = profile.dailyScreenFreeGoalMins.toInt().coerceAtLeast(15)
@@ -510,7 +512,7 @@ fun JourneyHomeScreen(
                             Text(strings.restAndVitals, style = MaterialTheme.typography.titleSmall)
                             val bpText = todayLog?.bloodPressure?.let { " • ${ext.historyBloodPressure} $it" } ?: ""
                             Text(
-                                text = "${sleepHours}${ext.hrsShort} ${ext.historySleep}$bpText",
+                                text = (sleepHours?.let { "$it${ext.hrsShort} ${ext.historySleep}" } ?: "${ext.historySleep}: ${care.notAdded}") + bpText,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -802,7 +804,7 @@ fun JourneyHomeScreen(
                                 )
                             }
                         }
-                        Surface(
+                        if (mood != null) Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -1371,14 +1373,14 @@ private fun SendBlessingDialog(
 
 @Composable
 private fun EditVitalsDialog(
-    initialSleep: Double,
+    initialSleep: Double?,
     initialWeight: Double?,
     initialBp: String,
-    onSave: (Double, Double?, String?) -> Unit,
+    onSave: (Double?, Double?, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     val ext = LocalExtendedStrings.current
-    var sleepText by remember { mutableStateOf(initialSleep.toString()) }
+    var sleepText by remember { mutableStateOf(initialSleep?.toString() ?: "") }
     var weightText by remember { mutableStateOf(initialWeight?.toString() ?: "") }
     var bpText by remember { mutableStateOf(initialBp) }
 
@@ -1419,7 +1421,7 @@ private fun EditVitalsDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val sleep = sleepText.toDoubleOrNull()?.coerceIn(0.0, 24.0) ?: initialSleep
+                    val sleep = parseSleepHours(sleepText) ?: initialSleep
                     val weight = weightText.toDoubleOrNull()?.coerceIn(25.0, 250.0)
                     onSave(sleep, weight, bpText.trim().takeIf { it.isNotEmpty() })
                 }

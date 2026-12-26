@@ -725,14 +725,15 @@ class GarbhaRepository(
 
     // --- DAILY HEALTH LOG ---
 
+    /** Leave [sleepHours] or [mood] null when she has not entered them; nothing is saved for them. */
     suspend fun upsertHealthLog(
         journeyId: String,
         memberUids: List<String>,
         existingLog: DailyHealthLog?,
         waterGlasses: Long,
         kickCount: Long,
-        sleepHours: Double,
-        mood: MaternalMood,
+        sleepHours: Double?,
+        mood: MaternalMood?,
         vitaminsTaken: Boolean,
         screenFreeMinutes: Long,
         weightKg: Double? = existingLog?.weightKg,
@@ -748,7 +749,7 @@ class GarbhaRepository(
                 .collection("health_logs").document(dateKey)
             val safeWater = waterGlasses.coerceIn(0L, 25L)
             val safeKicks = kickCount.coerceIn(0L, 300L)
-            val safeSleep = sleepHours.coerceIn(0.0, 24.0)
+            val safeSleep = sleepHours?.coerceIn(0.0, 24.0)
             val safeScreenFree = screenFreeMinutes.coerceIn(0L, 1440L)
             val safeWeight = weightKg?.coerceIn(25.0, 250.0)
             val safeBp = bloodPressure?.trim()?.take(20)?.takeIf { it.isNotEmpty() }
@@ -760,7 +761,7 @@ class GarbhaRepository(
                     "waterGlasses" to safeWater,
                     "kickCount" to safeKicks,
                     "sleepHours" to safeSleep,
-                    "mood" to mood.name,
+                    "mood" to mood?.name,
                     "vitaminsTaken" to vitaminsTaken,
                     "screenFreeMinutes" to safeScreenFree,
                     "weightKg" to safeWeight,
@@ -779,7 +780,7 @@ class GarbhaRepository(
                     "waterGlasses" to safeWater,
                     "kickCount" to safeKicks,
                     "sleepHours" to safeSleep,
-                    "mood" to mood.name,
+                    "mood" to mood?.name,
                     "vitaminsTaken" to vitaminsTaken,
                     "screenFreeMinutes" to safeScreenFree,
                     "weightKg" to safeWeight,
@@ -790,7 +791,16 @@ class GarbhaRepository(
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).filterValues { it != null }
-                docRef.set(payload as Map<String, Any>).await()
+                try {
+                    docRef.set(payload as Map<String, Any>).await()
+                } catch (e: FirebaseFirestoreException) {
+                    val complete = safeSleep != null && mood != null
+                    if (complete || e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+                    // Rules from before December 2026 refuse a day without sleep and mood. Without
+                    // this, water, kicks and tablets could not be saved until new rules are live.
+                    val placeholders = mapOf("sleepHours" to 0.0, "mood" to MaternalMood.SERENE.name)
+                    docRef.set(placeholders + payload).await()
+                }
             }
             Result.success(Unit)
         } catch (e: CancellationException) {

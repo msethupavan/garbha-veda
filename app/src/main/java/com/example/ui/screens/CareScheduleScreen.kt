@@ -73,6 +73,7 @@ import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
 import com.example.data.model.KickSession
 import com.example.data.model.KickStrength
+import com.example.data.model.MaternalMood
 import com.example.data.model.MilestoneCategory
 import com.example.data.model.MilestoneNote
 import com.example.data.model.PartnerCareTask
@@ -110,6 +111,7 @@ fun CareScheduleScreen(
     milestones: List<MilestoneNote>,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
+    onAddToDay: (String, Double?, MaternalMood?) -> Unit,
     onSaveKickSession: (Long, Long, Long, Int, List<Long>, KickStrength, String) -> Unit,
     onDeleteKickSession: (String) -> Unit,
     onAddTablet: (String, String, TabletMealTiming, String, Int, Int, String, CalmSoundCue) -> Unit,
@@ -328,6 +330,7 @@ fun CareScheduleScreen(
                     tablets = tablets,
                     haptics = haptics,
                     isGuestMode = isGuestMode,
+                    onAddToDay = onAddToDay,
                     modifier = Modifier.weight(1f)
                 )
             }

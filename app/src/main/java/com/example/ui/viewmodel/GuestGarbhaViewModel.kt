@@ -144,14 +144,24 @@ class GuestGarbhaViewModel(
         updateTodayLog { log -> log.copy(mood = mood.name) }
     }
 
+    /** Fills in sleep or mood for a past day, from History. */
+    fun addToDay(dateKey: String, sleepHours: Double?, mood: MaternalMood?) {
+        updateLog(dateKey) { log ->
+            log.copy(
+                sleepHours = sleepHours?.coerceIn(0.0, 24.0) ?: log.sleepHours,
+                mood = mood?.name ?: log.mood
+            )
+        }
+    }
+
     fun toggleVitamins() {
         updateTodayLog { log -> log.copy(vitaminsTaken = !log.vitaminsTaken) }
     }
 
-    fun updateVitals(sleepHours: Double, weightKg: Double?, bloodPressure: String?) {
+    fun updateVitals(sleepHours: Double?, weightKg: Double?, bloodPressure: String?) {
         updateTodayLog { log ->
             log.copy(
-                sleepHours = sleepHours.coerceIn(0.0, 24.0),
+                sleepHours = sleepHours?.coerceIn(0.0, 24.0) ?: log.sleepHours,
                 weightKg = weightKg,
                 bloodPressure = bloodPressure
             )
