@@ -106,7 +106,9 @@ fun MantrasAudioScreen(
     val ext = LocalExtendedStrings.current
 
     var selectedMantra by remember { mutableStateOf(GarbhaContentCatalog.mantras.first()) }
-    var repeatTarget by remember { mutableIntStateOf(3) } // 0 = continuous loop
+    var repeatTarget by remember {
+        mutableIntStateOf(if (GarbhaContentCatalog.mantras.first().isShortMantra) 3 else 1)
+    } // 0 = continuous loop
     var backgroundDroneEnabled by remember { mutableStateOf(false) }
     var expandedMantraId by remember { mutableStateOf<String?>(GarbhaContentCatalog.mantras.firstOrNull()?.id) }
     var showEyesClosedOverlay by remember { mutableStateOf(false) }

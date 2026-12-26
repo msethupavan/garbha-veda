@@ -943,13 +943,12 @@ object GarbhaContentCatalog {
             sanskritVerse = "Oṁ bhūr bhuvaḥ svaḥ, tat savitur vareṇyaṁ, bhargo devasya dhīmahi, dhiyo yo naḥ pracodayāt.",
             englishMeaning = "We meditate upon the radiant divine light of Savitr, the source of all creation; may that luminous wisdom illuminate our intellect and gently guide our little one.",
             garbhaBenefit = "Its classical 24-syllable Vedic meter with traditional swaras naturally slows maternal breathing and nurtures bright, sattvic serenity.",
-            audioUrls = listOf(
-                "https://commons.wikimedia.org/wiki/Special:FilePath/Gayatri_Mantra_as_it_is.ogg",
-                "https://commons.wikimedia.org/wiki/Special:FilePath/Gayatri_mantra.ogg"
-            ),
-            durationLabel = "0:22",
-            isShortMantra = true,
-            reciterAttribution = "Traditional Vedic Swara Recitation • Rameshvar (Wikimedia Commons, Free Art License / CC0)",
+            audioUrls = emptyList(),
+            bundledAudio = "mantras/gayatri.mp3",
+            durationLabel = "9:20",
+            isShortMantra = false,
+            reciterAttribution = "“Gayatri Mantra Chanting Raga 1” • Gayatri Pariwar Musical Team • " +
+                "All World Gayatri Pariwar, Shantikunj, Haridwar (awgp.org) • Played slightly slower and softer",
             pairedSound = CalmSoundCue.BREEZE
         ),
         GarbhaMantra(
