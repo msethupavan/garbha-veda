@@ -21,6 +21,7 @@ import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
 import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
+import com.example.data.model.dateKeyOf
 import com.example.data.model.defaultDueDateEpochDay
 import com.example.data.model.todayDateKey
 import kotlinx.coroutines.Job
@@ -75,18 +76,20 @@ class GuestGarbhaViewModel(
 
     private var timerJob: Job? = null
 
-    private fun updateTodayLog(transform: (DailyHealthLog) -> DailyHealthLog) {
-        val today = todayDateKey()
+    private fun updateTodayLog(transform: (DailyHealthLog) -> DailyHealthLog) =
+        updateLog(todayDateKey(), transform)
+
+    private fun updateLog(dateKey: String, transform: (DailyHealthLog) -> DailyHealthLog) {
         val current = _healthLogs.value
-        val existing = current.firstOrNull { it.dateKey == today } ?: DailyHealthLog(
-            id = today,
+        val existing = current.firstOrNull { it.dateKey == dateKey } ?: DailyHealthLog(
+            id = dateKey,
             journeyId = "guest_local",
             memberUids = listOf("guest"),
-            dateKey = today,
+            dateKey = dateKey,
             updatedByUid = "guest"
         )
         val updated = transform(existing)
-        val nextList = (listOf(updated) + current.filterNot { it.dateKey == today })
+        val nextList = (listOf(updated) + current.filterNot { it.dateKey == dateKey })
             .sortedByDescending { it.dateKey }
         _healthLogs.value = nextList
         store?.saveHealthLogs(nextList)
@@ -510,7 +513,7 @@ class GuestGarbhaViewModel(
             id = "g_kick_${UUID.randomUUID()}",
             journeyId = "guest_local",
             memberUids = listOf("guest"),
-            dateKey = todayDateKey(),
+            dateKey = dateKeyOf(safeStart),
             startedAtMillis = safeStart,
             endedAtMillis = safeEnd,
             durationSeconds = durationSeconds.coerceIn(0L, 14400L),
@@ -525,7 +528,7 @@ class GuestGarbhaViewModel(
         val updated = (listOf(session) + _kickSessions.value).sortedByDescending { it.startedAtMillis }
         _kickSessions.value = updated
         store?.saveKickSessions(updated)
-        updateTodayLog { log ->
+        updateLog(session.dateKey) { log ->
             log.copy(kickCount = (log.kickCount + safeKicks).coerceIn(0L, 300L))
         }
         _toastMessage.value = "Saved kick session ($safeKicks kicks) to history."

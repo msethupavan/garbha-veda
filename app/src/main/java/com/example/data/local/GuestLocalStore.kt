@@ -30,6 +30,8 @@ import org.json.JSONObject
  */
 class GuestLocalStore(context: Context) {
 
+    private val kickDrafts = KickDraftStore(context)
+
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -423,6 +425,7 @@ class GuestLocalStore(context: Context) {
 
     fun clearAll() {
         prefs.edit().clear().apply()
+        kickDrafts.clear(GUEST_USER_ID)
     }
 
     private fun JSONArray?.toStringList(): List<String> {
@@ -432,6 +435,7 @@ class GuestLocalStore(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "garbha_veda_guest_store"
+        private const val GUEST_USER_ID = "guest"
         private const val KEY_GUEST_ACTIVE = "guest_session_active"
         private const val KEY_PROFILE = "guest_profile"
         private const val KEY_JOURNEY = "guest_journey"

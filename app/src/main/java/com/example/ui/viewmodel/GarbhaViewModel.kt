@@ -21,6 +21,7 @@ import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
 import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
+import com.example.data.model.dateKeyOf
 import com.example.data.model.todayDateKey
 import com.example.data.remote.GarbhaRepository
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -199,11 +200,9 @@ class GarbhaViewModel(
 
     private fun currentJourney(): PregnancyJourney? = (journeyState.value as? UiState.Success)?.data
     private fun currentProfile(): UserProfile? = (profileState.value as? UiState.Success)?.data
-    private fun todayHealthLog(): DailyHealthLog? {
-        val logs = (healthLogsState.value as? UiState.Success)?.data ?: return null
-        val today = todayDateKey()
-        return logs.firstOrNull { it.dateKey == today }
-    }
+    private fun todayHealthLog(): DailyHealthLog? = healthLogFor(todayDateKey())
+    private fun healthLogFor(dateKey: String): DailyHealthLog? =
+        (healthLogsState.value as? UiState.Success)?.data?.firstOrNull { it.dateKey == dateKey }
 
     // --- ONBOARDING ACTIONS ---
 
@@ -306,7 +305,7 @@ class GarbhaViewModel(
         val journey = currentJourney() ?: return
         val existing = todayHealthLog()
         viewModelScope.launch {
-            val res = repository.upsertTodayHealthLog(
+            val res = repository.upsertHealthLog(
                 journeyId = journey.id,
                 memberUids = journey.memberUids,
                 existingLog = existing,
@@ -335,7 +334,7 @@ class GarbhaViewModel(
         screenFree: Long
     ) {
         viewModelScope.launch {
-            val res = repository.upsertTodayHealthLog(
+            val res = repository.upsertHealthLog(
                 journeyId = journey.id,
                 memberUids = journey.memberUids,
                 existingLog = existing,
@@ -449,7 +448,7 @@ class GarbhaViewModel(
                 completedByName = profile?.displayName.orEmpty(),
                 completedByRole = profile?.role.orEmpty()
             )
-            repository.upsertTodayHealthLog(
+            repository.upsertHealthLog(
                 journeyId = journey.id,
                 memberUids = journey.memberUids,
                 existingLog = existing,
@@ -627,7 +626,7 @@ class GarbhaViewModel(
         }
         viewModelScope.launch {
             repository.toggleTabletTakenToday(journey.id, tablet.id, wasTaken)
-            repository.upsertTodayHealthLog(
+            repository.upsertHealthLog(
                 journeyId = journey.id,
                 memberUids = journey.memberUids,
                 existingLog = existing,
@@ -706,13 +705,15 @@ class GarbhaViewModel(
     ) {
         val journey = currentJourney() ?: return
         val profile = currentProfile()
-        val existing = todayHealthLog()
+        // A count finished after midnight, or saved the next day, belongs to the day it started
+        val dateKey = dateKeyOf(startedAtMillis)
+        val existing = healthLogFor(dateKey)
         val safeKicks = kickCount.coerceIn(1, 200)
         viewModelScope.launch {
             val res = repository.saveKickSession(
                 journeyId = journey.id,
                 memberUids = journey.memberUids,
-                dateKey = todayDateKey(),
+                dateKey = dateKey,
                 startedAtMillis = startedAtMillis,
                 endedAtMillis = endedAtMillis,
                 durationSeconds = durationSeconds,
@@ -724,10 +725,11 @@ class GarbhaViewModel(
             )
             res.onSuccess {
                 val nextDailyKicks = ((existing?.kickCount ?: 0L) + safeKicks).coerceIn(0L, 300L)
-                repository.upsertTodayHealthLog(
+                repository.upsertHealthLog(
                     journeyId = journey.id,
                     memberUids = journey.memberUids,
                     existingLog = existing,
+                    dateKey = dateKey,
                     waterGlasses = existing?.waterGlasses ?: 0L,
                     kickCount = nextDailyKicks,
                     sleepHours = existing?.sleepHours ?: 7.5,

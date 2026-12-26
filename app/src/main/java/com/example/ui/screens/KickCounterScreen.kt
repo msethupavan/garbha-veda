@@ -70,24 +70,28 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.data.local.KickDraftStore
 import com.example.data.model.DailyHealthLog
+import com.example.data.model.KickDraft
 import com.example.data.model.KickSession
 import com.example.data.model.KickStrength
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.data.model.dateKeyDaysAgo
+import com.example.data.model.dateKeyOf
 import com.example.data.model.formatDateKeyReadable
 import com.example.data.model.todayDateKey
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
 import com.example.i18n.localizedLabel
 import com.example.ui.theme.GoldenDiya
@@ -125,31 +129,35 @@ fun KickCounterScreen(
 ) {
     val strings = LocalAppStrings.current
     val ext = LocalExtendedStrings.current
+    val care = LocalCareStrings.current
     val todayKey = todayDateKey()
     val todayLog = remember(healthLogs, todayKey) { healthLogs.firstOrNull { it.dateKey == todayKey } }
     val todaySessions = remember(kickSessions, todayKey) { kickSessions.filter { it.dateKey == todayKey } }
 
-    var startedAtMillis by remember { mutableLongStateOf(0L) }
-    var kickTimestamps by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var elapsedSeconds by remember { mutableLongStateOf(0L) }
-    var selectedStrength by remember { mutableStateOf(KickStrength.STEADY) }
-    var sessionNote by remember { mutableStateOf("") }
+    // The count is saved on the phone at every change, so leaving the screen never loses it
+    val context = LocalContext.current
+    val draftStore = remember(context) { KickDraftStore(context) }
+    var draft by remember(profile.userId) { mutableStateOf(draftStore.load(profile.userId)) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var tapPulseTick by remember { mutableIntStateOf(0) }
     var isPressedAnim by remember { mutableStateOf(false) }
 
-    val isSessionActive = kickTimestamps.isNotEmpty()
+    val kickTimestamps = draft.kickTimestamps
+    val isSessionActive = draft.isActive
+    val isLeftOver = draft.isLeftOver(nowMillis)
     val kickCount = kickTimestamps.size
     val goalKicks = 10
 
-    LaunchedEffect(isSessionActive, startedAtMillis) {
-        if (isSessionActive && startedAtMillis > 0L) {
-            while (true) {
-                elapsedSeconds = ((System.currentTimeMillis() - startedAtMillis) / 1000L).coerceAtLeast(0L)
-                delay(1000L)
-            }
-        } else {
-            elapsedSeconds = 0L
+    LaunchedEffect(isSessionActive) {
+        while (isSessionActive) {
+            nowMillis = System.currentTimeMillis()
+            delay(1000L)
         }
+    }
+
+    fun updateDraft(next: KickDraft) {
+        draft = next
+        draftStore.save(profile.userId, next)
     }
 
     LaunchedEffect(tapPulseTick) {
@@ -179,50 +187,39 @@ fun KickCounterScreen(
 
     fun recordTap() {
         val now = System.currentTimeMillis()
-        if (startedAtMillis == 0L) {
-            startedAtMillis = now
-        }
-        kickTimestamps = (kickTimestamps + now).take(200)
-        elapsedSeconds = ((now - startedAtMillis) / 1000L).coerceAtLeast(0L)
+        nowMillis = now
+        // New kicks must not be mixed into a count left over from earlier
+        if (draft.isLeftOver(now)) return
+        updateDraft(draft.withKick(now))
         tapPulseTick++
         haptics.heartbeatWarmth(profile.warmHapticsEnabled)
-        soundEngine.playRagaNote(kickTimestamps.size + 1, profile.calmSoundEnabled)
+        soundEngine.playRagaNote(draft.kickTimestamps.size + 1, profile.calmSoundEnabled)
     }
 
     fun undoLastTap() {
-        if (kickTimestamps.isEmpty()) return
+        if (!draft.isActive) return
         haptics.softBlossomTap(profile.warmHapticsEnabled)
-        val remaining = kickTimestamps.dropLast(1)
-        kickTimestamps = remaining
-        if (remaining.isEmpty()) {
-            startedAtMillis = 0L
-            elapsedSeconds = 0L
-        }
+        updateDraft(draft.withoutLastKick())
     }
 
     fun resetSession() {
         haptics.softBlossomTap(profile.warmHapticsEnabled)
-        startedAtMillis = 0L
-        kickTimestamps = emptyList()
-        elapsedSeconds = 0L
-        selectedStrength = KickStrength.STEADY
-        sessionNote = ""
+        draft = KickDraft()
+        draftStore.clear(profile.userId)
     }
 
     fun saveCurrentSession() {
-        if (kickTimestamps.isEmpty()) return
+        if (!draft.isActive) return
         haptics.lotusShimmer(profile.warmHapticsEnabled)
-        val endMs = max(System.currentTimeMillis(), kickTimestamps.last())
-        val startMs = if (startedAtMillis > 0L) startedAtMillis else kickTimestamps.first()
-        val duration = ((endMs - startMs) / 1000L).coerceIn(0L, 14400L)
+        val now = System.currentTimeMillis()
         onSaveKickSession(
-            startMs,
-            endMs,
-            duration,
-            kickTimestamps.size,
-            kickTimestamps,
-            selectedStrength,
-            sessionNote
+            draft.startedAtMillis,
+            draft.endMillis(now),
+            draft.elapsedSeconds(now).coerceAtMost(14400L),
+            draft.kickTimestamps.size,
+            draft.kickTimestamps,
+            draft.strength,
+            draft.note
         )
         resetSession()
     }
@@ -295,6 +292,18 @@ fun KickCounterScreen(
                 }
             }
 
+            if (isLeftOver) {
+                item {
+                    KickCountNote(
+                        text = care.kickCountOld.format(
+                            "${formatDateKeyReadable(dateKeyOf(draft.startedAtMillis))}, " +
+                                formatMillisShortTime(draft.startedAtMillis)
+                        ),
+                        needsAction = true
+                    )
+                }
+            }
+
             // 2. Interactive Tap-to-Record Pad
             item {
                 val primaryColor = MaterialTheme.colorScheme.primary
@@ -337,7 +346,7 @@ fun KickCounterScreen(
                                     )
                                     Text(
                                         text = if (isSessionActive) {
-                                            formatDurationMmSs(elapsedSeconds)
+                                            formatDurationMmSs(draft.elapsedSeconds(nowMillis))
                                         } else {
                                             ext.kickReady
                                         },
@@ -384,6 +393,7 @@ fun KickCounterScreen(
                                 .scale(buttonScale)
                                 .clip(CircleShape)
                                 .clickable(
+                                    enabled = !isLeftOver,
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = androidx.compose.material3.ripple(color = LotusPink)
                                 ) { recordTap() }
@@ -559,10 +569,10 @@ fun KickCounterScreen(
                                 ) {
                                     KickStrength.entries.forEach { strength ->
                                         FilterChip(
-                                            selected = selectedStrength == strength,
+                                            selected = draft.strength == strength,
                                             onClick = {
                                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                                selectedStrength = strength
+                                                updateDraft(draft.copy(strength = strength))
                                             },
                                             label = { Text(strength.localizedLabel(ext)) },
                                             modifier = Modifier.testTag("kick_strength_${strength.name.lowercase()}")
@@ -571,8 +581,8 @@ fun KickCounterScreen(
                                 }
 
                                 OutlinedTextField(
-                                    value = sessionNote,
-                                    onValueChange = { if (it.length <= 200) sessionNote = it },
+                                    value = draft.note,
+                                    onValueChange = { if (it.length <= 200) updateDraft(draft.copy(note = it)) },
                                     label = { Text(ext.kickNoteLabel) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(16.dp),
@@ -604,6 +614,11 @@ fun KickCounterScreen(
                         }
                     }
                 }
+            }
+
+            // Below the pad, so the pad does not move under her finger at the first tap
+            if (isSessionActive && !isLeftOver) {
+                item { KickCountNote(text = care.kickCountKept, needsAction = false) }
             }
 
             // 3. Reassuring Guidance Tip
@@ -736,6 +751,33 @@ fun KickCounterScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun KickCountNote(text: String, needsAction: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (needsAction) {
+            MaterialTheme.colorScheme.tertiaryContainer
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("kick_count_note")
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = if (needsAction) Icons.Filled.Info else Icons.Filled.CheckCircle,
+                contentDescription = null
+            )
+            Text(text = text, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

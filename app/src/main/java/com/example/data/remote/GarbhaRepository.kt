@@ -725,7 +725,7 @@ class GarbhaRepository(
 
     // --- DAILY HEALTH LOG ---
 
-    suspend fun upsertTodayHealthLog(
+    suspend fun upsertHealthLog(
         journeyId: String,
         memberUids: List<String>,
         existingLog: DailyHealthLog?,
@@ -738,9 +738,9 @@ class GarbhaRepository(
         weightKg: Double? = existingLog?.weightKg,
         bloodPressure: String? = existingLog?.bloodPressure,
         takenTabletNames: List<String> = existingLog?.takenTabletNames ?: emptyList(),
-        completedRoutineTitles: List<String> = existingLog?.completedRoutineTitles ?: emptyList()
+        completedRoutineTitles: List<String> = existingLog?.completedRoutineTitles ?: emptyList(),
+        dateKey: String = existingLog?.dateKey ?: todayDateKey()
     ): Result<Unit> {
-        val dateKey = existingLog?.dateKey ?: todayDateKey()
         val path = "journeys/$journeyId/health_logs/$dateKey"
         return try {
             val uid = requireUserId()

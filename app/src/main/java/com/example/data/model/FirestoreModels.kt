@@ -356,10 +356,9 @@ data class KickSession(
     fun parsedStrength(): KickStrength = KickStrength.fromRaw(strength)
 }
 
-fun todayDateKey(): String {
-    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    return sdf.format(Date())
-}
+fun todayDateKey(): String = dateKeyOf(System.currentTimeMillis())
+
+fun dateKeyOf(millis: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
 
 fun dateKeyDaysAgo(daysAgo: Int): String {
     val cal = Calendar.getInstance()
