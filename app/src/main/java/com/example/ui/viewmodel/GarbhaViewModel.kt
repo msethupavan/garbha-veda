@@ -29,14 +29,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -73,9 +76,15 @@ class GarbhaViewModel(
     private var timerJob: Job? = null
     private var lastSyncedMemberSignature: String = ""
 
-    val profileState: StateFlow<UiState<UserProfile?>> = repository.observeUserProfile(currentUserId)
-        .map<UserProfile?, UiState<UserProfile?>> { UiState.Success(it) }
-        .catch { error -> handleFlowError(error, "profile") { emit(it) } }
+    /** Raised by [retryLoading]. A listener stops for good after an error, so it must be restarted. */
+    private val loadAttempt = MutableStateFlow(0)
+
+    val profileState: StateFlow<UiState<UserProfile?>> = loadAttempt
+        .flatMapLatest {
+            repository.observeUserProfile(currentUserId)
+                .map<UserProfile?, UiState<UserProfile?>> { UiState.Success(it) }
+                .catch { error -> handleFlowError(error, "profile") { emit(it) } }
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
@@ -87,6 +96,7 @@ class GarbhaViewModel(
     }
 
     val journeyState: StateFlow<UiState<PregnancyJourney?>> = activeJourneyIdFlow
+        .combine(loadAttempt) { journeyId, _ -> journeyId }
         .flatMapLatest { journeyId ->
             if (journeyId == null) {
                 flowOf<UiState<PregnancyJourney?>>(UiState.Success(null))
@@ -113,68 +123,49 @@ class GarbhaViewModel(
             initialValue = UiState.Loading
         )
 
-    val healthLogsState: StateFlow<UiState<List<DailyHealthLog>>> = activeJourneyIdFlow
-        .flatMapLatest { journeyId ->
-            if (journeyId == null) flowOf<UiState<List<DailyHealthLog>>>(UiState.Success(emptyList()))
-            else repository.observeHealthLogs(journeyId, currentUserId)
-                .map<List<DailyHealthLog>, UiState<List<DailyHealthLog>>> { UiState.Success(it) }
-                .catch { error -> handleFlowError(error, "health_logs") { emit(it) } }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+    val healthLogsState: StateFlow<UiState<List<DailyHealthLog>>> =
+        journeyList("health_logs") { journeyId -> repository.observeHealthLogs(journeyId, currentUserId) }
 
-    val remindersState: StateFlow<UiState<List<CareReminder>>> = activeJourneyIdFlow
-        .flatMapLatest { journeyId ->
-            if (journeyId == null) flowOf<UiState<List<CareReminder>>>(UiState.Success(emptyList()))
-            else repository.observeReminders(journeyId, currentUserId)
-                .map<List<CareReminder>, UiState<List<CareReminder>>> { UiState.Success(it) }
-                .catch { error -> handleFlowError(error, "reminders") { emit(it) } }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+    val remindersState: StateFlow<UiState<List<CareReminder>>> =
+        journeyList("reminders") { journeyId -> repository.observeReminders(journeyId, currentUserId) }
 
-    val appointmentsState: StateFlow<UiState<List<DoctorAppointment>>> = activeJourneyIdFlow
-        .flatMapLatest { journeyId ->
-            if (journeyId == null) flowOf<UiState<List<DoctorAppointment>>>(UiState.Success(emptyList()))
-            else repository.observeAppointments(journeyId, currentUserId)
-                .map<List<DoctorAppointment>, UiState<List<DoctorAppointment>>> { UiState.Success(it) }
-                .catch { error -> handleFlowError(error, "appointments") { emit(it) } }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+    val appointmentsState: StateFlow<UiState<List<DoctorAppointment>>> =
+        journeyList("appointments") { journeyId -> repository.observeAppointments(journeyId, currentUserId) }
 
-    val milestonesState: StateFlow<UiState<List<MilestoneNote>>> = activeJourneyIdFlow
-        .flatMapLatest { journeyId ->
-            if (journeyId == null) flowOf<UiState<List<MilestoneNote>>>(UiState.Success(emptyList()))
-            else repository.observeMilestones(journeyId, currentUserId)
-                .map<List<MilestoneNote>, UiState<List<MilestoneNote>>> { UiState.Success(it) }
-                .catch { error -> handleFlowError(error, "milestones") { emit(it) } }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+    val milestonesState: StateFlow<UiState<List<MilestoneNote>>> =
+        journeyList("milestones") { journeyId -> repository.observeMilestones(journeyId, currentUserId) }
 
-    val tabletsState: StateFlow<UiState<List<PrenatalTablet>>> = activeJourneyIdFlow
-        .flatMapLatest { journeyId ->
-            if (journeyId == null) flowOf<UiState<List<PrenatalTablet>>>(UiState.Success(emptyList()))
-            else repository.observeTablets(journeyId, currentUserId)
-                .map<List<PrenatalTablet>, UiState<List<PrenatalTablet>>> { UiState.Success(it) }
-                .catch { error -> handleFlowError(error, "tablets") { emit(it) } }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+    val tabletsState: StateFlow<UiState<List<PrenatalTablet>>> =
+        journeyList("tablets") { journeyId -> repository.observeTablets(journeyId, currentUserId) }
 
-    val partnerTasksState: StateFlow<UiState<List<PartnerCareTask>>> = activeJourneyIdFlow
-        .flatMapLatest { journeyId ->
-            if (journeyId == null) flowOf<UiState<List<PartnerCareTask>>>(UiState.Success(emptyList()))
-            else repository.observePartnerTasks(journeyId, currentUserId)
-                .map<List<PartnerCareTask>, UiState<List<PartnerCareTask>>> { UiState.Success(it) }
-                .catch { error -> handleFlowError(error, "partner_tasks") { emit(it) } }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+    val partnerTasksState: StateFlow<UiState<List<PartnerCareTask>>> =
+        journeyList("partner_tasks") { journeyId -> repository.observePartnerTasks(journeyId, currentUserId) }
 
-    val kickSessionsState: StateFlow<UiState<List<KickSession>>> = activeJourneyIdFlow
-        .flatMapLatest { journeyId ->
-            if (journeyId == null) flowOf<UiState<List<KickSession>>>(UiState.Success(emptyList()))
-            else repository.observeKickSessions(journeyId, currentUserId)
-                .map<List<KickSession>, UiState<List<KickSession>>> { UiState.Success(it) }
-                .catch { error -> handleFlowError(error, "kick_sessions") { emit(it) } }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+    val kickSessionsState: StateFlow<UiState<List<KickSession>>> =
+        journeyList("kick_sessions") { journeyId -> repository.observeKickSessions(journeyId, currentUserId) }
+
+    private fun <T> journeyList(tag: String, observe: (String) -> Flow<List<T>>): StateFlow<UiState<List<T>>> {
+        var lastAttempt = loadAttempt.value
+        return activeJourneyIdFlow
+            .combine(loadAttempt) { journeyId, attempt -> journeyId to attempt }
+            .flatMapLatest { (journeyId, attempt) ->
+                val isRetry = attempt != lastAttempt
+                lastAttempt = attempt
+                if (journeyId == null) {
+                    flowOf<UiState<List<T>>>(UiState.Success(emptyList()))
+                } else {
+                    observe(journeyId)
+                        .map<List<T>, UiState<List<T>>> { UiState.Success(it) }
+                        .onStart { if (isRetry) emit(UiState.Loading) }
+                        .catch { error -> handleFlowError(error, tag) { emit(it) } }
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+    }
+
+    fun retryLoading() {
+        loadAttempt.value++
+    }
 
     private suspend fun handleFlowError(
         error: Throwable,
@@ -490,6 +481,7 @@ class GarbhaViewModel(
         val journey = currentJourney() ?: return
         viewModelScope.launch {
             repository.deleteCareReminder(journey.id, reminderId)
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not delete this." }
         }
     }
 
@@ -523,6 +515,7 @@ class GarbhaViewModel(
         val journey = currentJourney() ?: return
         viewModelScope.launch {
             repository.deleteDoctorAppointment(journey.id, appointmentId)
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not delete this." }
         }
     }
 
@@ -567,6 +560,7 @@ class GarbhaViewModel(
         val journey = currentJourney() ?: return
         viewModelScope.launch {
             repository.deleteMilestoneNote(journey.id, milestoneId)
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not delete this." }
         }
     }
 
@@ -668,6 +662,7 @@ class GarbhaViewModel(
         val journey = currentJourney() ?: return
         viewModelScope.launch {
             repository.deleteTablet(journey.id, tabletId)
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not delete this." }
         }
     }
 
@@ -705,6 +700,7 @@ class GarbhaViewModel(
         val journey = currentJourney() ?: return
         viewModelScope.launch {
             repository.deletePartnerTask(journey.id, taskId)
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not delete this." }
         }
     }
 
@@ -764,6 +760,7 @@ class GarbhaViewModel(
         val journey = currentJourney() ?: return
         viewModelScope.launch {
             repository.deleteKickSession(journey.id, sessionId)
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not delete this." }
         }
     }
 

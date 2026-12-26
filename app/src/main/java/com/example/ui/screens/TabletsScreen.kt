@@ -291,8 +291,6 @@ fun TabletsScreen(
                             },
                             onDelete = {
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                // Done here because deleting the last tablet leaves nothing to sync later
-                                syncTabletAlarms(context, tablets - tablet, startNew = false)
                                 onDeleteTablet(tablet.id)
                             }
                         )

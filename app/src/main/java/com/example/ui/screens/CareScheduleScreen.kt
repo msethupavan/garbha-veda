@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -88,12 +85,36 @@ import com.example.data.model.formatTime12Hour
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalExtendedStrings
 import com.example.i18n.localizedLabel
+import com.example.ui.CareData
+import com.example.ui.LoadProblemCard
+import com.example.ui.LoadProblemScreen
+import com.example.ui.LoadStatus
+import com.example.ui.LoadingScreen
 import com.example.wellness.AlarmGroup
 import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
 enum class CareSection { TOGETHER_SYNC, KICK_COUNTER, TABLETS, AYURVEDIC_DIET, PARTNER_LIST, HISTORY, DAILY_ROUTINES, DOCTOR_VISITS }
+
+/** The list this section is about. Without it the section has nothing to show. */
+private fun CareSection.mainData(): CareData? = when (this) {
+    CareSection.TABLETS -> CareData.TABLETS
+    CareSection.PARTNER_LIST -> CareData.PARTNER_TASKS
+    CareSection.HISTORY -> CareData.HEALTH
+    CareSection.DAILY_ROUTINES -> CareData.REMINDERS
+    CareSection.DOCTOR_VISITS -> CareData.APPOINTMENTS
+    CareSection.TOGETHER_SYNC, CareSection.KICK_COUNTER, CareSection.AYURVEDIC_DIET -> null
+}
+
+/** Lists this section can work without, for now. */
+private fun CareSection.otherData(): Set<CareData> = when (this) {
+    CareSection.TOGETHER_SYNC -> setOf(
+        CareData.REMINDERS, CareData.TABLETS, CareData.PARTNER_TASKS, CareData.MILESTONES, CareData.APPOINTMENTS
+    )
+    CareSection.KICK_COUNTER -> setOf(CareData.KICKS, CareData.HEALTH)
+    else -> emptySet()
+}
 
 @Composable
 fun CareScheduleScreen(
@@ -111,6 +132,8 @@ fun CareScheduleScreen(
     milestones: List<MilestoneNote>,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
+    loadStatus: LoadStatus,
+    onRetryLoading: () -> Unit,
     onAddToDay: (String, Double?, MaternalMood?) -> Unit,
     onSaveKickSession: (Long, Long, Long, Int, List<Long>, KickStrength, String) -> Unit,
     onDeleteKickSession: (String) -> Unit,
@@ -243,7 +266,24 @@ fun CareScheduleScreen(
             )
         }
 
-        when (selectedSection) {
+        if (loadStatus.anyFailed(selectedSection.otherData())) {
+            LoadProblemCard(
+                onRetry = onRetryLoading,
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+
+        val mainData = selectedSection.mainData()
+        if (mainData != null && !loadStatus.isReady(mainData)) {
+            if (mainData in loadStatus.failed) {
+                LoadProblemScreen(onRetry = onRetryLoading, modifier = Modifier.weight(1f))
+            } else {
+                LoadingScreen(modifier = Modifier.weight(1f))
+            }
+        } else when (selectedSection) {
             CareSection.TOGETHER_SYNC -> {
                 SharedSyncScreen(
                     profile = profile,
@@ -411,8 +451,7 @@ fun CareScheduleScreen(
                                 soundEngine.playRagaNote(reminder.parsedSoundCue().ordinal * 2, profile.calmSoundEnabled)
                             },
                             onDelete = {
-                                CalmReminderScheduler.cancelReminder(context, reminder.id.hashCode())
-                                CalmReminderScheduler.cancelReminder(context, reminder.title.hashCode())
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
                                 onDeleteReminder(reminder.id)
                             }
                         )
@@ -574,7 +613,7 @@ private fun DailyReminderCard(
                         )
                     }
                 )
-                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Filled.DeleteOutline,
                         contentDescription = "Delete reminder",

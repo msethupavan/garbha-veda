@@ -46,6 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,6 +57,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +67,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -104,6 +108,11 @@ import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.ui.CareData
+import com.example.ui.LoadProblemScreen
+import com.example.ui.LoadStatus
+import com.example.ui.LoadingScreen
+import com.example.ui.UndoableDeletes
 import com.example.ui.screens.CalmSettingsDialog
 import com.example.ui.screens.CareScheduleScreen
 import com.example.ui.screens.CareSection
@@ -380,7 +389,7 @@ private fun AuthenticatedSanctuaryShell(
 
     when (val pState = profileState) {
         is UiState.Loading -> FullScreenLoading("Opening your calm sanctuary...")
-        is UiState.Error -> FullScreenError(message = pState.message, onSignOut = ::handleSignOut)
+        is UiState.Error -> FullScreenError(message = pState.message, onRetry = viewModel::retryLoading, onSignOut = ::handleSignOut)
         is UiState.Success -> {
             val profile = pState.data
             if (profile == null || profile.journeyId.isNullOrBlank()) {
@@ -396,7 +405,7 @@ private fun AuthenticatedSanctuaryShell(
 
             when (val jState = journeyState) {
                 is UiState.Loading -> FullScreenLoading("Syncing shared couple journey...")
-                is UiState.Error -> FullScreenError(message = jState.message, onSignOut = ::handleSignOut)
+                is UiState.Error -> FullScreenError(message = jState.message, onRetry = viewModel::retryLoading, onSignOut = ::handleSignOut)
                 is UiState.Success -> {
                     val journey = jState.data
                     if (journey == null) {
@@ -410,13 +419,26 @@ private fun AuthenticatedSanctuaryShell(
                         return
                     }
 
-                    val healthLogs = (healthLogsState as? UiState.Success)?.data ?: emptyList()
-                    val tablets = (tabletsState as? UiState.Success)?.data ?: emptyList()
-                    val partnerTasks = (partnerTasksState as? UiState.Success)?.data ?: emptyList()
-                    val kickSessions = (kickSessionsState as? UiState.Success)?.data ?: emptyList()
-                    val reminders = (remindersState as? UiState.Success)?.data ?: emptyList()
-                    val appointments = (appointmentsState as? UiState.Success)?.data ?: emptyList()
-                    val milestones = (milestonesState as? UiState.Success)?.data ?: emptyList()
+                    val healthLogs = healthLogsState.listOrEmpty()
+                    val tablets = tabletsState.listOrEmpty()
+                    val partnerTasks = partnerTasksState.listOrEmpty()
+                    val kickSessions = kickSessionsState.listOrEmpty()
+                    val reminders = remindersState.listOrEmpty()
+                    val appointments = appointmentsState.listOrEmpty()
+                    val milestones = milestonesState.listOrEmpty()
+                    val listStates = mapOf(
+                        CareData.HEALTH to healthLogsState,
+                        CareData.KICKS to kickSessionsState,
+                        CareData.TABLETS to tabletsState,
+                        CareData.PARTNER_TASKS to partnerTasksState,
+                        CareData.REMINDERS to remindersState,
+                        CareData.APPOINTMENTS to appointmentsState,
+                        CareData.MILESTONES to milestonesState
+                    )
+                    val loadStatus = LoadStatus(
+                        loading = listStates.filterValues { it is UiState.Loading }.keys,
+                        failed = listStates.filterValues { it is UiState.Error }.keys
+                    )
 
                     SanctuaryScaffoldShell(
                         profile = profile,
@@ -431,6 +453,8 @@ private fun AuthenticatedSanctuaryShell(
                         timerState = timerState,
                         toastMessage = toastMessage,
                         isGuestMode = false,
+                        loadStatus = loadStatus,
+                        onRetryLoading = viewModel::retryLoading,
                         onClearToast = viewModel::clearToast,
                         onPostToast = viewModel::postToast,
                         onAdjustWater = viewModel::adjustWater,
@@ -479,6 +503,8 @@ private fun AuthenticatedSanctuaryShell(
     }
 }
 
+private fun <T> UiState<List<T>>.listOrEmpty(): List<T> = (this as? UiState.Success)?.data ?: emptyList()
+
 /** A care reminder's alarm is keyed by title when first added, and by id once toggled. */
 private fun careAlarms(reminder: CareReminder): List<CalmAlarm> =
     listOf(reminder.id.hashCode(), reminder.title.hashCode()).map { requestCode ->
@@ -507,6 +533,8 @@ private fun SanctuaryScaffoldShell(
     timerState: SanctuaryTimerState,
     toastMessage: String?,
     isGuestMode: Boolean,
+    loadStatus: LoadStatus = LoadStatus(),
+    onRetryLoading: () -> Unit = {},
     onClearToast: () -> Unit,
     onPostToast: (String) -> Unit,
     onAdjustWater: (Int) -> Unit,
@@ -552,6 +580,66 @@ private fun SanctuaryScaffoldShell(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val care = LocalCareStrings.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val deletes = remember { UndoableDeletes(scope, snackbarHostState) }
+
+    // Deleted items disappear at once, while Undo can still bring them back
+    val shownTablets = tablets.filterNot { deletes.isHidden("tablet:${it.id}") }
+    val shownReminders = reminders.filterNot { deletes.isHidden("reminder:${it.id}") }
+    val shownTasks = partnerTasks.filterNot { deletes.isHidden("task:${it.id}") }
+    val shownAppointments = appointments.filterNot { deletes.isHidden("visit:${it.id}") }
+    val shownMilestones = milestones.filterNot { deletes.isHidden("milestone:${it.id}") }
+    val shownKickSessions = kickSessions.filterNot { deletes.isHidden("kicks:${it.id}") }
+    val latestTablets by rememberUpdatedState(tablets)
+
+    fun deleteWithUndo(key: String, name: String, commit: () -> Unit) =
+        deletes.delete(key, care.deleted.format(name), care.undo, commit)
+
+    fun deleteTabletWithUndo(id: String) {
+        val tablet = tablets.firstOrNull { it.id == id } ?: return
+        deleteWithUndo("tablet:$id", tablet.name) {
+            // Done here because deleting the last tablet leaves nothing to sync later
+            val remaining = latestTablets.filterNot { deletes.isHidden("tablet:${it.id}") }
+            syncTabletAlarms(context, remaining, startNew = false)
+            onDeleteTablet(id)
+        }
+    }
+
+    fun deleteReminderWithUndo(id: String) {
+        val reminder = reminders.firstOrNull { it.id == id } ?: return
+        deleteWithUndo("reminder:$id", reminder.title) {
+            careAlarms(reminder).forEach { CalmReminderScheduler.cancelReminder(context, it.requestCode) }
+            onDeleteReminder(id)
+        }
+    }
+
+    fun deleteTaskWithUndo(id: String) {
+        val task = partnerTasks.firstOrNull { it.id == id } ?: return
+        deleteWithUndo("task:$id", task.title) { onDeletePartnerTask(id) }
+    }
+
+    fun deleteAppointmentWithUndo(id: String) {
+        val visit = appointments.firstOrNull { it.id == id } ?: return
+        deleteWithUndo("visit:$id", visit.title) { onDeleteAppointment(id) }
+    }
+
+    fun deleteMilestoneWithUndo(id: String) {
+        val milestone = milestones.firstOrNull { it.id == id } ?: return
+        deleteWithUndo("milestone:$id", milestone.title) { onDeleteMilestone(id) }
+    }
+
+    fun deleteKicksWithUndo(id: String) {
+        val session = kickSessions.firstOrNull { it.id == id } ?: return
+        deleteWithUndo("kicks:$id", "${strings.babyKicks} (${session.kickCount})") { onDeleteKickSession(id) }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { deletes.commitAll() }
+    DisposableEffect(deletes) {
+        onDispose { deletes.commitAll() }
+    }
+
     val haptics = remember(context) { WarmHapticEngine(context) }
     val soundEngine = remember { CalmSoundEngine() }
     val mantraPlayer = remember(context) {
@@ -580,9 +668,9 @@ private fun SanctuaryScaffoldShell(
             )
         }
     }
-    LaunchedEffect(tablets) {
-        if (tablets.isNotEmpty()) {
-            syncTabletAlarms(context, tablets, startNew = false)
+    LaunchedEffect(shownTablets) {
+        if (shownTablets.isNotEmpty()) {
+            syncTabletAlarms(context, shownTablets, startNew = false)
         }
     }
 
@@ -609,7 +697,6 @@ private fun SanctuaryScaffoldShell(
         }
     }
 
-    val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(toastMessage) {
         toastMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
@@ -644,6 +731,7 @@ private fun SanctuaryScaffoldShell(
     }
 
     fun cleanupAndLeave() {
+        deletes.commitAll()
         stopAllAppAudio()
         onStopSanctuary()
         onSignOutOrExitGuest()
@@ -789,10 +877,10 @@ private fun SanctuaryScaffoldShell(
                                 profile = profile,
                                 journey = journey,
                                 todayLog = todayLog,
-                                tablets = tablets,
-                                partnerTasks = partnerTasks,
-                                reminders = reminders,
-                                milestones = milestones,
+                                tablets = shownTablets,
+                                partnerTasks = shownTasks,
+                                reminders = shownReminders,
+                                milestones = shownMilestones,
                                 haptics = haptics,
                                 soundEngine = soundEngine,
                                 onAdjustWater = onAdjustWater,
@@ -886,48 +974,54 @@ private fun SanctuaryScaffoldShell(
                                 selectedSection = selectedCareSection,
                                 onSelectSection = { selectedCareSection = it },
                                 healthLogs = healthLogs,
-                                kickSessions = kickSessions,
+                                kickSessions = shownKickSessions,
                                 isGuestMode = isGuestMode,
-                                tablets = tablets,
-                                partnerTasks = partnerTasks,
-                                reminders = reminders,
-                                appointments = appointments,
-                                milestones = milestones,
+                                tablets = shownTablets,
+                                partnerTasks = shownTasks,
+                                reminders = shownReminders,
+                                appointments = shownAppointments,
+                                milestones = shownMilestones,
                                 haptics = haptics,
                                 soundEngine = soundEngine,
+                                loadStatus = loadStatus,
+                                onRetryLoading = onRetryLoading,
                                 onAddToDay = onAddToDay,
                                 onSaveKickSession = onSaveKickSession,
-                                onDeleteKickSession = onDeleteKickSession,
+                                onDeleteKickSession = ::deleteKicksWithUndo,
                                 onAddTablet = onAddTablet,
                                 onUpdateTablet = onUpdateTablet,
                                 onToggleTabletTaken = onToggleTabletTaken,
                                 onToggleTabletReminder = onToggleTabletReminder,
-                                onDeleteTablet = onDeleteTablet,
+                                onDeleteTablet = ::deleteTabletWithUndo,
                                 onAddPartnerTask = onAddPartnerTask,
                                 onTogglePartnerTask = onTogglePartnerTask,
-                                onDeletePartnerTask = onDeletePartnerTask,
+                                onDeletePartnerTask = ::deleteTaskWithUndo,
                                 onAddReminder = onAddReminder,
                                 onToggleReminderDone = onToggleReminderDone,
                                 onToggleReminderEnabled = onToggleReminderEnabled,
-                                onDeleteReminder = onDeleteReminder,
+                                onDeleteReminder = ::deleteReminderWithUndo,
                                 onAddAppointment = onAddAppointment,
                                 onToggleAppointmentDone = onToggleAppointmentDone,
-                                onDeleteAppointment = onDeleteAppointment,
+                                onDeleteAppointment = ::deleteAppointmentWithUndo,
                                 onAddMilestone = onAddMilestone,
                                 onToggleMilestoneDone = onToggleMilestoneDone,
-                                onDeleteMilestone = onDeleteMilestone,
+                                onDeleteMilestone = ::deleteMilestoneWithUndo,
                                 onSignInToSync = ::cleanupAndLeave,
                                 onShowMessage = onPostToast
                             )
-                            MainTab.NOTES -> MilestonesScreen(
+                            MainTab.NOTES -> if (CareData.MILESTONES in loadStatus.failed) {
+                                LoadProblemScreen(onRetry = onRetryLoading)
+                            } else if (CareData.MILESTONES in loadStatus.loading) {
+                                LoadingScreen()
+                            } else MilestonesScreen(
                                 profile = profile,
                                 journey = journey,
-                                milestones = milestones,
+                                milestones = shownMilestones,
                                 haptics = haptics,
                                 soundEngine = soundEngine,
                                 onAddMilestone = onAddMilestone,
                                 onToggleMilestoneDone = onToggleMilestoneDone,
-                                onDeleteMilestone = onDeleteMilestone
+                                onDeleteMilestone = ::deleteMilestoneWithUndo
                             )
                         }
                     }
@@ -1003,6 +1097,7 @@ private fun FullScreenLoading(message: String) {
 @Composable
 private fun FullScreenError(
     message: String,
+    onRetry: () -> Unit,
     onSignOut: () -> Unit
 ) {
     Box(
@@ -1024,7 +1119,10 @@ private fun FullScreenError(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(onClick = onSignOut) {
+            Button(onClick = onRetry) {
+                Text(LocalCareStrings.current.tryAgain)
+            }
+            TextButton(onClick = onSignOut) {
                 Text("Switch Account / Sign Out")
             }
         }
