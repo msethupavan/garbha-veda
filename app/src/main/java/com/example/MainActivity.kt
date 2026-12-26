@@ -54,6 +54,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -706,13 +707,33 @@ private fun SanctuaryScaffoldShell(
 
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var selectedSanctuaryMode by remember { mutableStateOf(PlaySanctuaryMode.PRANAYAMA) }
-    var selectedCareSection by remember { mutableStateOf(CareSection.TOGETHER_SYNC) }
+    var selectedCareSection by remember { mutableStateOf<CareSection?>(null) }
     var selectedWisdomTab by remember { mutableStateOf(WisdomTab.MANTRAS_AUDIO) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = selectedTab != MainTab.HOME && !timerState.eyesRestOverlayActive) {
-        selectedTab = MainTab.HOME
+    // Where Back leads from a care screen: the page that opened it
+    val cameFrom = remember { mutableStateListOf<Pair<MainTab, CareSection?>>() }
+
+    fun openTab(tab: MainTab) {
+        cameFrom.clear()
+        selectedCareSection = null
+        selectedTab = tab
     }
+
+    fun openCare(section: CareSection) {
+        if (selectedTab == MainTab.CARE && selectedCareSection == section) return
+        cameFrom.add(selectedTab to selectedCareSection)
+        selectedCareSection = section
+        selectedTab = MainTab.CARE
+    }
+
+    fun goBack() {
+        val (tab, section) = cameFrom.removeLastOrNull() ?: (MainTab.HOME to null)
+        selectedTab = tab
+        selectedCareSection = section
+    }
+
+    BackHandler(enabled = selectedTab != MainTab.HOME && !timerState.eyesRestOverlayActive) { goBack() }
 
     fun toggleAmbientSound(cue: CalmSoundCue) {
         if (soundEngine.activeSound() == cue) {
@@ -754,7 +775,7 @@ private fun SanctuaryScaffoldShell(
                                 selected = isSelected,
                                 onClick = {
                                     haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                    selectedTab = tab
+                                    openTab(tab)
                                 },
                                 icon = {
                                     Icon(
@@ -808,8 +829,7 @@ private fun SanctuaryScaffoldShell(
                                 IconButton(
                                     onClick = {
                                         haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                        selectedCareSection = CareSection.TABLETS
-                                        selectedTab = MainTab.CARE
+                                        openCare(CareSection.TABLETS)
                                     },
                                     modifier = Modifier.testTag("open_tablets_shortcut")
                                 ) {
@@ -851,7 +871,7 @@ private fun SanctuaryScaffoldShell(
                                         selected = isSelected,
                                         onClick = {
                                             haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                            selectedTab = tab
+                                            openTab(tab)
                                         },
                                         icon = {
                                             Icon(
@@ -898,32 +918,26 @@ private fun SanctuaryScaffoldShell(
                                     selectedTab = MainTab.SANCTUARY
                                 },
                                 onOpenSharedSync = {
-                                    selectedCareSection = CareSection.TOGETHER_SYNC
-                                    selectedTab = MainTab.CARE
+                                    openCare(CareSection.TOGETHER_SYNC)
                                 },
                                 onOpenKickCounter = {
-                                    selectedCareSection = CareSection.KICK_COUNTER
-                                    selectedTab = MainTab.CARE
+                                    openCare(CareSection.KICK_COUNTER)
                                 },
                                 onOpenTablets = {
-                                    selectedCareSection = CareSection.TABLETS
-                                    selectedTab = MainTab.CARE
+                                    openCare(CareSection.TABLETS)
                                 },
                                 onOpenHistory = {
-                                    selectedCareSection = CareSection.HISTORY
-                                    selectedTab = MainTab.CARE
+                                    openCare(CareSection.HISTORY)
                                 },
                                 onOpenPartnerChecklist = {
-                                    selectedCareSection = CareSection.PARTNER_LIST
-                                    selectedTab = MainTab.CARE
+                                    openCare(CareSection.PARTNER_LIST)
                                 },
                                 onOpenMantras = {
                                     selectedWisdomTab = WisdomTab.MANTRAS_AUDIO
                                     selectedTab = MainTab.WISDOM
                                 },
                                 onOpenAyurvedicDiet = {
-                                    selectedCareSection = CareSection.AYURVEDIC_DIET
-                                    selectedTab = MainTab.CARE
+                                    openCare(CareSection.AYURVEDIC_DIET)
                                 },
                                 onShowMessage = onPostToast,
                                 isGuestMode = isGuestMode,
@@ -972,7 +986,8 @@ private fun SanctuaryScaffoldShell(
                                 profile = profile,
                                 journey = journey,
                                 selectedSection = selectedCareSection,
-                                onSelectSection = { selectedCareSection = it },
+                                onSelectSection = ::openCare,
+                                onBack = ::goBack,
                                 healthLogs = healthLogs,
                                 kickSessions = shownKickSessions,
                                 isGuestMode = isGuestMode,

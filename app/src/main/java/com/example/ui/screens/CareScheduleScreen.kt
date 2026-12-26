@@ -18,25 +18,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.RestaurantMenu
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -63,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CalmSoundCue
@@ -83,6 +75,8 @@ import com.example.data.model.TabletMealTiming
 import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.formatTime12Hour
+import com.example.i18n.AppStrings
+import com.example.i18n.CareStrings
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
@@ -98,6 +92,18 @@ import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
 enum class CareSection { TOGETHER_SYNC, KICK_COUNTER, TABLETS, AYURVEDIC_DIET, PARTNER_LIST, HISTORY, DAILY_ROUTINES, DOCTOR_VISITS, DOCTOR_CALL }
+
+private fun CareSection.title(strings: AppStrings, care: CareStrings): String = when (this) {
+    CareSection.TOGETHER_SYNC -> strings.careTogetherSync
+    CareSection.KICK_COUNTER -> strings.careKickCounter
+    CareSection.TABLETS -> strings.careTablets
+    CareSection.AYURVEDIC_DIET -> strings.careAyurvedicDiet
+    CareSection.PARTNER_LIST -> strings.carePitasList
+    CareSection.HISTORY -> strings.careHistory
+    CareSection.DAILY_ROUTINES -> strings.careRoutines
+    CareSection.DOCTOR_VISITS -> strings.careDoctorVisits
+    CareSection.DOCTOR_CALL -> care.doctorTitle
+}
 
 /** The list this section is about. Without it the section has nothing to show. */
 private fun CareSection.mainData(): CareData? = when (this) {
@@ -118,12 +124,14 @@ private fun CareSection.otherData(): Set<CareData> = when (this) {
     else -> emptySet()
 }
 
+/** Shows the groups page when [selectedSection] is null. */
 @Composable
 fun CareScheduleScreen(
     profile: UserProfile,
     journey: PregnancyJourney,
-    selectedSection: CareSection,
+    selectedSection: CareSection?,
     onSelectSection: (CareSection) -> Unit,
+    onBack: () -> Unit,
     healthLogs: List<DailyHealthLog>,
     kickSessions: List<KickSession>,
     isGuestMode: Boolean,
@@ -160,9 +168,28 @@ fun CareScheduleScreen(
     onSignInToSync: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
+    if (selectedSection == null) {
+        CareHubScreen(
+            journey = journey,
+            healthLogs = healthLogs,
+            tablets = tablets,
+            partnerTasks = partnerTasks,
+            reminders = reminders,
+            appointments = appointments,
+            loadStatus = loadStatus,
+            onRetryLoading = onRetryLoading,
+            onOpen = { section ->
+                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                onSelectSection(section)
+            }
+        )
+        return
+    }
+
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val ext = LocalExtendedStrings.current
+    val care = LocalCareStrings.current
     var showAddReminderDialog by remember { mutableStateOf(false) }
     var showAddAppointmentDialog by remember { mutableStateOf(false) }
 
@@ -182,99 +209,22 @@ fun CareScheduleScreen(
                 .fillMaxWidth()
                 .widthIn(max = 640.dp)
                 .align(Alignment.CenterHorizontally)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(start = 4.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                selected = selectedSection == CareSection.TOGETHER_SYNC,
+            IconButton(
                 onClick = {
                     haptics.softBlossomTap(profile.warmHapticsEnabled)
-                    onSelectSection(CareSection.TOGETHER_SYNC)
+                    onBack()
                 },
-                label = { Text(strings.careTogetherSync) },
-                leadingIcon = { Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("tab_together_sync")
-            )
-            FilterChip(
-                selected = selectedSection == CareSection.KICK_COUNTER,
-                onClick = {
-                    haptics.softBlossomTap(profile.warmHapticsEnabled)
-                    onSelectSection(CareSection.KICK_COUNTER)
-                },
-                label = { Text("${strings.careKickCounter} (${kickSessions.size})") },
-                leadingIcon = { Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("tab_kick_counter")
-            )
-            FilterChip(
-                selected = selectedSection == CareSection.TABLETS,
-                onClick = {
-                    haptics.softBlossomTap(profile.warmHapticsEnabled)
-                    onSelectSection(CareSection.TABLETS)
-                },
-                label = { Text("${strings.careTablets} (${tablets.size})") },
-                leadingIcon = { Icon(Icons.Filled.Medication, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("tab_tablets")
-            )
-            FilterChip(
-                selected = selectedSection == CareSection.AYURVEDIC_DIET,
-                onClick = {
-                    haptics.softBlossomTap(profile.warmHapticsEnabled)
-                    onSelectSection(CareSection.AYURVEDIC_DIET)
-                },
-                label = { Text(strings.careAyurvedicDiet) },
-                leadingIcon = { Icon(Icons.Filled.RestaurantMenu, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("tab_ayurvedic_diet")
-            )
-            FilterChip(
-                selected = selectedSection == CareSection.PARTNER_LIST,
-                onClick = {
-                    haptics.softBlossomTap(profile.warmHapticsEnabled)
-                    onSelectSection(CareSection.PARTNER_LIST)
-                },
-                label = { Text("${strings.carePitasList} (${partnerTasks.count { it.completed }}/${partnerTasks.size})") },
-                leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("tab_partner_list")
-            )
-            FilterChip(
-                selected = selectedSection == CareSection.HISTORY,
-                onClick = {
-                    haptics.softBlossomTap(profile.warmHapticsEnabled)
-                    onSelectSection(CareSection.HISTORY)
-                },
-                label = { Text("${strings.careHistory} (${healthLogs.size})") },
-                leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("tab_history")
-            )
-            FilterChip(
-                selected = selectedSection == CareSection.DAILY_ROUTINES,
-                onClick = {
-                    haptics.softBlossomTap(profile.warmHapticsEnabled)
-                    onSelectSection(CareSection.DAILY_ROUTINES)
-                },
-                label = { Text("${strings.careRoutines} (${reminders.size})") },
-                leadingIcon = { Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("tab_daily_routines")
-            )
-            FilterChip(
-                selected = selectedSection == CareSection.DOCTOR_VISITS,
-                onClick = {
-                    haptics.softBlossomTap(profile.warmHapticsEnabled)
-                    onSelectSection(CareSection.DOCTOR_VISITS)
-                },
-                label = { Text("${strings.careDoctorVisits} (${appointments.size})") },
-                leadingIcon = { Icon(Icons.Filled.LocalHospital, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("tab_doctor_visits")
-            )
-            FilterChip(
-                selected = selectedSection == CareSection.DOCTOR_CALL,
-                onClick = {
-                    haptics.softBlossomTap(profile.warmHapticsEnabled)
-                    onSelectSection(CareSection.DOCTOR_CALL)
-                },
-                label = { Text(LocalCareStrings.current.doctorTitle) },
-                leadingIcon = { Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("tab_doctor_call")
+                modifier = Modifier.testTag("care_back_button")
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = care.back)
+            }
+            Text(
+                text = selectedSection.title(strings, care),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { heading() }
             )
         }
 
