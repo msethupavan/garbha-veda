@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -83,6 +84,7 @@ import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.formatTime12Hour
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
 import com.example.i18n.localizedLabel
 import com.example.ui.CareData
@@ -95,7 +97,7 @@ import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
-enum class CareSection { TOGETHER_SYNC, KICK_COUNTER, TABLETS, AYURVEDIC_DIET, PARTNER_LIST, HISTORY, DAILY_ROUTINES, DOCTOR_VISITS }
+enum class CareSection { TOGETHER_SYNC, KICK_COUNTER, TABLETS, AYURVEDIC_DIET, PARTNER_LIST, HISTORY, DAILY_ROUTINES, DOCTOR_VISITS, DOCTOR_CALL }
 
 /** The list this section is about. Without it the section has nothing to show. */
 private fun CareSection.mainData(): CareData? = when (this) {
@@ -104,7 +106,7 @@ private fun CareSection.mainData(): CareData? = when (this) {
     CareSection.HISTORY -> CareData.HEALTH
     CareSection.DAILY_ROUTINES -> CareData.REMINDERS
     CareSection.DOCTOR_VISITS -> CareData.APPOINTMENTS
-    CareSection.TOGETHER_SYNC, CareSection.KICK_COUNTER, CareSection.AYURVEDIC_DIET -> null
+    CareSection.TOGETHER_SYNC, CareSection.KICK_COUNTER, CareSection.AYURVEDIC_DIET, CareSection.DOCTOR_CALL -> null
 }
 
 /** Lists this section can work without, for now. */
@@ -264,6 +266,16 @@ fun CareScheduleScreen(
                 leadingIcon = { Icon(Icons.Filled.LocalHospital, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("tab_doctor_visits")
             )
+            FilterChip(
+                selected = selectedSection == CareSection.DOCTOR_CALL,
+                onClick = {
+                    haptics.softBlossomTap(profile.warmHapticsEnabled)
+                    onSelectSection(CareSection.DOCTOR_CALL)
+                },
+                label = { Text(LocalCareStrings.current.doctorTitle) },
+                leadingIcon = { Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("tab_doctor_call")
+            )
         }
 
         if (loadStatus.anyFailed(selectedSection.otherData())) {
@@ -324,6 +336,7 @@ fun CareScheduleScreen(
                     soundEngine = soundEngine,
                     onSaveKickSession = onSaveKickSession,
                     onDeleteKickSession = onDeleteKickSession,
+                    onOpenDoctorCall = { onSelectSection(CareSection.DOCTOR_CALL) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -371,6 +384,14 @@ fun CareScheduleScreen(
                     haptics = haptics,
                     isGuestMode = isGuestMode,
                     onAddToDay = onAddToDay,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            CareSection.DOCTOR_CALL -> {
+                DoctorCallScreen(
+                    profile = profile,
+                    haptics = haptics,
+                    onShowMessage = onShowMessage,
                     modifier = Modifier.weight(1f)
                 )
             }

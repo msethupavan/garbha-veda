@@ -125,6 +125,7 @@ fun KickCounterScreen(
         note: String
     ) -> Unit,
     onDeleteKickSession: (String) -> Unit,
+    onOpenDoctorCall: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -620,6 +621,8 @@ fun KickCounterScreen(
             if (isSessionActive && !isLeftOver) {
                 item { KickCountNote(text = care.kickCountKept, needsAction = false) }
             }
+
+            item { DoctorCallLink(title = care.fewerKicks, onClick = onOpenDoctorCall) }
 
             // 3. Reassuring Guidance Tip
             item {
