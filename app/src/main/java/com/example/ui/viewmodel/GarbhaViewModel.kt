@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -195,6 +196,15 @@ class GarbhaViewModel(
     private fun healthLogFor(dateKey: String): DailyHealthLog? =
         (healthLogsState.value as? UiState.Success)?.data?.firstOrNull { it.dateKey == dateKey }
 
+    /**
+     * The newest copy of a day, once it has loaded. Read it just before saving: an older copy would
+     * undo a change made a moment ago, such as another tablet ticked.
+     */
+    private suspend fun loadedHealthLog(dateKey: String = todayDateKey()): DailyHealthLog? {
+        healthLogsState.first { it !is UiState.Loading }
+        return healthLogFor(dateKey)
+    }
+
     // --- ONBOARDING ACTIONS ---
 
     fun createJourney(
@@ -246,22 +256,6 @@ class GarbhaViewModel(
         )
     }
 
-    fun recordBabyKick() {
-        val journey = currentJourney() ?: return
-        val existing = todayHealthLog()
-        val nextKicks = ((existing?.kickCount ?: 0L) + 1L).coerceIn(0L, 300L)
-        saveHealth(
-            journey = journey,
-            existing = existing,
-            water = existing?.waterGlasses ?: 0L,
-            kicks = nextKicks,
-            sleep = existing?.sleepHours,
-            mood = existing?.parsedMood(),
-            vitamins = existing?.vitaminsTaken ?: false,
-            screenFree = existing?.screenFreeMinutes ?: 0L
-        )
-    }
-
     fun selectMood(mood: MaternalMood) {
         val journey = currentJourney() ?: return
         val existing = todayHealthLog()
@@ -273,21 +267,6 @@ class GarbhaViewModel(
             sleep = existing?.sleepHours,
             mood = mood,
             vitamins = existing?.vitaminsTaken ?: false,
-            screenFree = existing?.screenFreeMinutes ?: 0L
-        )
-    }
-
-    fun toggleVitamins() {
-        val journey = currentJourney() ?: return
-        val existing = todayHealthLog()
-        saveHealth(
-            journey = journey,
-            existing = existing,
-            water = existing?.waterGlasses ?: 0L,
-            kicks = existing?.kickCount ?: 0L,
-            sleep = existing?.sleepHours,
-            mood = existing?.parsedMood(),
-            vitamins = !(existing?.vitaminsTaken ?: false),
             screenFree = existing?.screenFreeMinutes ?: 0L
         )
     }
@@ -440,13 +419,7 @@ class GarbhaViewModel(
     fun toggleReminderDone(reminder: CareReminder) {
         val journey = currentJourney() ?: return
         val profile = currentProfile()
-        val existing = todayHealthLog()
         val wasCompleted = reminder.completedToday()
-        val updatedRoutines = if (wasCompleted) {
-            (existing?.completedRoutineTitles ?: emptyList()).filterNot { it == reminder.title }
-        } else {
-            ((existing?.completedRoutineTitles ?: emptyList()) + reminder.title).distinct()
-        }
         viewModelScope.launch {
             repository.toggleReminderCompletedToday(
                 journeyId = journey.id,
@@ -455,6 +428,9 @@ class GarbhaViewModel(
                 completedByName = profile?.displayName.orEmpty(),
                 completedByRole = profile?.role.orEmpty()
             )
+            val existing = loadedHealthLog()
+            val routines = existing?.completedRoutineTitles ?: emptyList()
+            val updatedRoutines = if (wasCompleted) routines - reminder.title else (routines + reminder.title).distinct()
             repository.upsertHealthLog(
                 journeyId = journey.id,
                 memberUids = journey.memberUids,
@@ -627,15 +603,12 @@ class GarbhaViewModel(
 
     fun toggleTabletTaken(tablet: PrenatalTablet) {
         val journey = currentJourney() ?: return
-        val existing = todayHealthLog()
         val wasTaken = tablet.takenToday()
-        val updatedTablets = if (wasTaken) {
-            (existing?.takenTabletNames ?: emptyList()).filterNot { it == tablet.name }
-        } else {
-            ((existing?.takenTabletNames ?: emptyList()) + tablet.name).distinct()
-        }
         viewModelScope.launch {
             repository.toggleTabletTakenToday(journey.id, tablet.id, wasTaken)
+            val existing = loadedHealthLog()
+            val names = existing?.takenTabletNames ?: emptyList()
+            val updatedTablets = if (wasTaken) names - tablet.name else (names + tablet.name).distinct()
             repository.upsertHealthLog(
                 journeyId = journey.id,
                 memberUids = journey.memberUids,
@@ -719,7 +692,6 @@ class GarbhaViewModel(
         val profile = currentProfile()
         // A count finished after midnight, or saved the next day, belongs to the day it started
         val dateKey = dateKeyOf(startedAtMillis)
-        val existing = healthLogFor(dateKey)
         val safeKicks = kickCount.coerceIn(1, 200)
         viewModelScope.launch {
             val res = repository.saveKickSession(
@@ -736,6 +708,7 @@ class GarbhaViewModel(
                 recordedByName = profile?.displayName ?: "Maa"
             )
             res.onSuccess {
+                val existing = loadedHealthLog(dateKey)
                 val nextDailyKicks = ((existing?.kickCount ?: 0L) + safeKicks).coerceIn(0L, 300L)
                 repository.upsertHealthLog(
                     journeyId = journey.id,

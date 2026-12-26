@@ -134,12 +134,6 @@ class GuestGarbhaViewModel(
         }
     }
 
-    fun recordBabyKick() {
-        updateTodayLog { log ->
-            log.copy(kickCount = (log.kickCount + 1L).coerceIn(0L, 300L))
-        }
-    }
-
     fun selectMood(mood: MaternalMood) {
         updateTodayLog { log -> log.copy(mood = mood.name) }
     }
@@ -152,10 +146,6 @@ class GuestGarbhaViewModel(
                 mood = mood?.name ?: log.mood
             )
         }
-    }
-
-    fun toggleVitamins() {
-        updateTodayLog { log -> log.copy(vitaminsTaken = !log.vitaminsTaken) }
     }
 
     fun updateVitals(sleepHours: Double?, weightKg: Double?, bloodPressure: String?) {

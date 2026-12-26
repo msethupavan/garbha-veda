@@ -96,7 +96,6 @@ import com.example.data.model.ReminderCategory
 import com.example.data.model.TabletMealTiming
 import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
-import com.example.data.model.defaultDueDateEpochDay
 import com.example.data.model.todayDateKey
 import com.example.data.remote.GarbhaRepository
 import com.example.i18n.AppLanguage
@@ -306,9 +305,7 @@ private fun GuestSanctuaryShell(
         onClearToast = guestVm::clearToast,
         onPostToast = guestVm::postToast,
         onAdjustWater = guestVm::adjustWater,
-        onRecordKick = guestVm::recordBabyKick,
         onSelectMood = guestVm::selectMood,
-        onToggleVitamins = guestVm::toggleVitamins,
         onUpdateVitals = guestVm::updateVitals,
         onAddToDay = guestVm::addToDay,
         onSendBlessing = guestVm::sendPartnerBlessing,
@@ -459,9 +456,7 @@ private fun AuthenticatedSanctuaryShell(
                         onClearToast = viewModel::clearToast,
                         onPostToast = viewModel::postToast,
                         onAdjustWater = viewModel::adjustWater,
-                        onRecordKick = viewModel::recordBabyKick,
                         onSelectMood = viewModel::selectMood,
-                        onToggleVitamins = viewModel::toggleVitamins,
                         onUpdateVitals = viewModel::updateVitals,
                         onAddToDay = viewModel::addToDay,
                         onSendBlessing = viewModel::sendPartnerBlessing,
@@ -539,9 +534,7 @@ private fun SanctuaryScaffoldShell(
     onClearToast: () -> Unit,
     onPostToast: (String) -> Unit,
     onAdjustWater: (Int) -> Unit,
-    onRecordKick: () -> Unit,
     onSelectMood: (MaternalMood) -> Unit,
-    onToggleVitamins: () -> Unit,
     onUpdateVitals: (Double?, Double?, String?) -> Unit,
     onAddToDay: (String, Double?, MaternalMood?) -> Unit,
     onSendBlessing: (String) -> Unit,
@@ -899,14 +892,14 @@ private fun SanctuaryScaffoldShell(
                                 todayLog = todayLog,
                                 tablets = shownTablets,
                                 partnerTasks = shownTasks,
-                                reminders = shownReminders,
-                                milestones = shownMilestones,
+                                appointments = shownAppointments,
+                                loadStatus = loadStatus,
+                                onRetryLoading = onRetryLoading,
                                 haptics = haptics,
                                 soundEngine = soundEngine,
                                 onAdjustWater = onAdjustWater,
-                                onRecordKick = onRecordKick,
+                                onToggleTabletTaken = onToggleTabletTaken,
                                 onSelectMood = onSelectMood,
-                                onToggleVitamins = onToggleVitamins,
                                 onUpdateVitals = onUpdateVitals,
                                 onSendBlessing = onSendBlessing,
                                 onOpenSanctuary = {
@@ -926,18 +919,11 @@ private fun SanctuaryScaffoldShell(
                                 onOpenTablets = {
                                     openCare(CareSection.TABLETS)
                                 },
-                                onOpenHistory = {
-                                    openCare(CareSection.HISTORY)
-                                },
-                                onOpenPartnerChecklist = {
-                                    openCare(CareSection.PARTNER_LIST)
-                                },
+                                onOpenDoctorCall = { openCare(CareSection.DOCTOR_CALL) },
+                                onOpenDoctorVisits = { openCare(CareSection.DOCTOR_VISITS) },
                                 onOpenMantras = {
                                     selectedWisdomTab = WisdomTab.MANTRAS_AUDIO
                                     selectedTab = MainTab.WISDOM
-                                },
-                                onOpenAyurvedicDiet = {
-                                    openCare(CareSection.AYURVEDIC_DIET)
                                 },
                                 onShowMessage = onPostToast,
                                 isGuestMode = isGuestMode,
