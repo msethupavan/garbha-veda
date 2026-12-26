@@ -31,6 +31,7 @@ class GuestLocalStore(context: Context) {
 
     private val kickDrafts = KickDraftStore(context)
     private val doctorContacts = DoctorContactStore(context)
+    private val babyCards = BabyCardStore(context)
 
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -427,6 +428,7 @@ class GuestLocalStore(context: Context) {
         prefs.edit().clear().apply()
         kickDrafts.clear(GUEST_USER_ID)
         doctorContacts.clear(GUEST_USER_ID)
+        babyCards.clear(GUEST_USER_ID)
     }
 
     private fun JSONArray?.toStringList(): List<String> {

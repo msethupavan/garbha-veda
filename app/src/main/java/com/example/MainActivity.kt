@@ -78,6 +78,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.AuthScreen
 import com.example.auth.OnboardingJourneyScreen
 import com.example.auth.signOutUser
+import com.example.data.local.BabyCardPrefs
+import com.example.data.local.BabyCardStore
 import com.example.data.local.GuestLocalStore
 import com.example.data.model.CalmSoundCue
 import com.example.data.model.CareReminder
@@ -135,6 +137,7 @@ import com.example.wellness.CalmSoundEngine
 import com.example.wellness.MantraAudioPlayer
 import com.example.wellness.MantraPlayerStatus
 import com.example.wellness.WarmHapticEngine
+import com.example.wellness.syncBabyReminder
 import com.example.wellness.syncTabletAlarms
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -668,6 +671,16 @@ private fun SanctuaryScaffoldShell(
         }
     }
 
+    val babyCardStore = remember(context) { BabyCardStore(context) }
+    var babyCard by remember(profile.userId) { mutableStateOf(babyCardStore.load(profile.userId)) }
+    fun updateBabyCard(card: BabyCardPrefs) {
+        babyCard = card
+        babyCardStore.save(profile.userId, card)
+    }
+    LaunchedEffect(profile.userId, babyCard, journey.dueDateEpochDay, care) {
+        syncBabyReminder(context, babyCard, journey.dueDateEpochDay, care.babyReminderTitle, care.babyReminderBody)
+    }
+
     // Keep ViewModel timerState.activeSound 100% synced with actual CalmSoundEngine state
     LaunchedEffect(activeAmbientSound) {
         if (timerState.activeSound != activeAmbientSound) {
@@ -894,6 +907,8 @@ private fun SanctuaryScaffoldShell(
                                 partnerTasks = shownTasks,
                                 appointments = shownAppointments,
                                 loadStatus = loadStatus,
+                                babyCard = babyCard,
+                                onOpenBabyMessage = { day -> updateBabyCard(babyCard.copy(openedEpochDay = day)) },
                                 onRetryLoading = onRetryLoading,
                                 haptics = haptics,
                                 soundEngine = soundEngine,
@@ -1051,6 +1066,10 @@ private fun SanctuaryScaffoldShell(
             CalmSettingsDialog(
                 profile = profile,
                 journey = journey,
+                babyCard = babyCard,
+                onUpdateBabyCard = { shown, reminder ->
+                    updateBabyCard(babyCard.copy(shown = shown, morningReminder = reminder))
+                },
                 isGuestMode = isGuestMode,
                 onUpdateCalmPreferences = { sound, pulses, goal ->
                     if (!sound) {
@@ -1060,7 +1079,12 @@ private fun SanctuaryScaffoldShell(
                 },
                 onUpdateJourneyInfo = onUpdateJourneyInfo,
                 onSelectLanguage = onSelectLanguage,
-                onResetGuestData = onResetGuestData,
+                onResetGuestData = onResetGuestData?.let { reset ->
+                    {
+                        reset()
+                        babyCard = babyCardStore.load(profile.userId)
+                    }
+                },
                 onShowMessage = onPostToast,
                 onSignOut = {
                     showSettingsDialog = false

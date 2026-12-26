@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -72,16 +74,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.R
+import com.example.data.local.BabyCardPrefs
+import com.example.data.model.BabyMessages
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
 import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.MaternalMood
+import com.example.data.model.ParentRole
 import com.example.data.model.PartnerCareTask
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.PrenatalTablet
 import com.example.data.model.UserProfile
 import com.example.data.model.WeekGrowthInfo
+import com.example.data.model.currentUtcEpochDay
 import com.example.data.model.formatEpochDay
 import com.example.data.model.nextVisit
 import com.example.data.model.whenText
@@ -105,6 +113,8 @@ fun JourneyHomeScreen(
     partnerTasks: List<PartnerCareTask>,
     appointments: List<DoctorAppointment>,
     loadStatus: LoadStatus,
+    babyCard: BabyCardPrefs,
+    onOpenBabyMessage: (Long) -> Unit,
     onRetryLoading: () -> Unit,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
@@ -133,6 +143,13 @@ fun JourneyHomeScreen(
     val actualDaysIntoWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyDaysIntoWeek() }
     var inspectedWeek by remember(actualWeek) { mutableIntStateOf(actualWeek) }
     val growth = remember(inspectedWeek) { GarbhaContentCatalog.growthForWeek(inspectedWeek) }
+
+    // Checked again on return, so an app left open overnight shows the new day's message
+    var today by remember { mutableLongStateOf(currentUtcEpochDay()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { today = currentUtcEpochDay() }
+    val babyMessage = remember(journey.dueDateEpochDay, today) {
+        BabyMessages.forDay(journey.dueDateEpochDay, today)
+    }
 
     var showPartnerDialog by remember { mutableStateOf(false) }
     var showBlessingDialog by remember { mutableStateOf(false) }
@@ -171,7 +188,38 @@ fun JourneyHomeScreen(
                 item { LoadProblemCard(onRetry = onRetryLoading) }
             }
 
-            // 2. Today
+            // 2. Baby's message for today
+            if (babyCard.shown && babyMessage != null) {
+                item {
+                    val shareLabel = if (profile.parsedRole() == ParentRole.MOTHER) care.shareWithPita else care.share
+                    BabyMessageCard(
+                        epochDay = today,
+                        message = babyMessage,
+                        tomorrow = BabyMessages.forDay(journey.dueDateEpochDay, today + 1)?.topic,
+                        opened = babyCard.openedEpochDay == today,
+                        shareLabel = shareLabel,
+                        onOpen = {
+                            haptics.lotusShimmer(profile.warmHapticsEnabled)
+                            soundEngine.playRagaNote(4, profile.calmSoundEnabled)
+                            onOpenBabyMessage(today)
+                        },
+                        onSayHiAgain = { haptics.lotusShimmer(profile.warmHapticsEnabled) },
+                        onShare = {
+                            tap {
+                                val send = Intent(Intent.ACTION_SEND)
+                                    .setType("text/plain")
+                                    .putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "${babyMessage.hello} ${babyMessage.words}\n\n${care.tryToday}: ${babyMessage.activity}"
+                                    )
+                                runCatching { context.startActivity(Intent.createChooser(send, shareLabel)) }
+                            }
+                        }
+                    )
+                }
+            }
+
+            // 3. Today
             item {
                 HomeTodayCard(
                     todayLog = todayLog,
@@ -194,7 +242,7 @@ fun JourneyHomeScreen(
                 )
             }
 
-            // 3. When to call the doctor
+            // 4. When to call the doctor
             item {
                 DoctorCallLink(
                     title = care.doctorTitle,
@@ -203,7 +251,7 @@ fun JourneyHomeScreen(
                 )
             }
 
-            // 4. Next doctor visit
+            // 5. Next doctor visit
             item {
                 val visit = appointments.nextVisit()
                 Card(
@@ -227,7 +275,7 @@ fun JourneyHomeScreen(
                 }
             }
 
-            // 5. Your baby this week
+            // 6. Your baby this week
             item {
                 WeekGrowthCard(
                     actualWeek = actualWeek,
@@ -237,7 +285,7 @@ fun JourneyHomeScreen(
                 )
             }
 
-            // 6. A calm moment
+            // 7. A calm moment
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -253,7 +301,7 @@ fun JourneyHomeScreen(
                 }
             }
 
-            // 7. Together with Pita
+            // 8. Together with Pita
             item {
                 TogetherCard(
                     journey = journey,

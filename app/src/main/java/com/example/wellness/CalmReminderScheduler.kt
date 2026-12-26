@@ -15,12 +15,13 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.local.GuestLocalStore
+import com.example.data.model.currentUtcEpochDay
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import org.json.JSONObject
 import java.util.Calendar
 
-enum class AlarmGroup { CARE, TABLET }
+enum class AlarmGroup { CARE, TABLET, BABY }
 
 /** One daily alarm, as saved on the device so it can be set again after a reboot. */
 data class CalmAlarm(
@@ -29,7 +30,9 @@ data class CalmAlarm(
     val title: String,
     val body: String,
     val hourOfDay: Int,
-    val minuteOfHour: Int
+    val minuteOfHour: Int,
+    /** After this day the alarm stops by itself. Null means it goes on. */
+    val lastEpochDay: Long? = null
 )
 
 object CalmReminderScheduler {
@@ -37,6 +40,7 @@ object CalmReminderScheduler {
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_BODY = "extra_body"
     const val EXTRA_NOTIF_ID = "extra_notif_id"
+    const val EXTRA_LAST_DAY = "extra_last_day"
 
     // Excluded from cloud backup in res/xml: these alarms belong to this device only.
     private const val ALARM_PREFS = "garbha_veda_alarms"
@@ -83,15 +87,17 @@ object CalmReminderScheduler {
         body: String,
         hourOfDay: Int,
         minuteOfHour: Int,
-        group: AlarmGroup
+        group: AlarmGroup,
+        lastEpochDay: Long? = null
     ) {
-        saveAlarm(context, CalmAlarm(requestCode, group, title, body, hourOfDay, minuteOfHour))
+        saveAlarm(context, CalmAlarm(requestCode, group, title, body, hourOfDay, minuteOfHour, lastEpochDay))
         ensureChannel(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, CalmReminderReceiver::class.java).apply {
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_BODY, body)
             putExtra(EXTRA_NOTIF_ID, requestCode)
+            if (lastEpochDay != null) putExtra(EXTRA_LAST_DAY, lastEpochDay)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
@@ -181,7 +187,8 @@ object CalmReminderScheduler {
         body = alarm.body,
         hourOfDay = alarm.hourOfDay,
         minuteOfHour = alarm.minuteOfHour,
-        group = alarm.group
+        group = alarm.group,
+        lastEpochDay = alarm.lastEpochDay
     )
 
     private fun existingPendingIntent(context: Context, requestCode: Int): PendingIntent? =
@@ -210,6 +217,7 @@ object CalmReminderScheduler {
             .put("body", alarm.body)
             .put("hour", alarm.hourOfDay)
             .put("minute", alarm.minuteOfHour)
+            .putOpt("lastDay", alarm.lastEpochDay)
         alarmPrefs(context).edit().putString(alarm.requestCode.toString(), json.toString()).apply()
     }
 
@@ -223,7 +231,8 @@ object CalmReminderScheduler {
                     title = json.getString("title"),
                     body = json.getString("body"),
                     hourOfDay = json.getInt("hour"),
-                    minuteOfHour = json.getInt("minute")
+                    minuteOfHour = json.getInt("minute"),
+                    lastEpochDay = if (json.has("lastDay")) json.getLong("lastDay") else null
                 )
                 alarm.requestCode to SavedAlarm(json.getString("owner"), alarm)
             }.getOrNull()
@@ -240,6 +249,12 @@ class CalmReminderBootReceiver : BroadcastReceiver() {
 
 class CalmReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (currentUtcEpochDay() > intent.getLongExtra(CalmReminderScheduler.EXTRA_LAST_DAY, Long.MAX_VALUE)) {
+            CalmReminderScheduler.cancelReminder(
+                context, intent.getIntExtra(CalmReminderScheduler.EXTRA_NOTIF_ID, 1001)
+            )
+            return
+        }
         if (!CalmReminderScheduler.hasNotificationPermission(context)) return
         CalmReminderScheduler.ensureChannel(context)
         val title = intent.getStringExtra(CalmReminderScheduler.EXTRA_TITLE) ?: "Garbha Veda Gentle Pause"

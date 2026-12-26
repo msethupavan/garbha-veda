@@ -1,7 +1,11 @@
 package com.example.ui.screens
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,11 +53,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.local.BabyCardPrefs
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.data.model.dueDateEpochDayFromPregnancyAge
@@ -60,14 +67,18 @@ import com.example.data.model.formatEpochDay
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
 import com.example.i18n.localizedTitle
+import com.example.wellness.CalmReminderScheduler
 import kotlin.math.roundToInt
 
 @Composable
 fun CalmSettingsDialog(
     profile: UserProfile,
     journey: PregnancyJourney,
+    babyCard: BabyCardPrefs,
+    onUpdateBabyCard: (shown: Boolean, morningReminder: Boolean) -> Unit,
     isGuestMode: Boolean = false,
     onUpdateCalmPreferences: (Boolean, Boolean, Long) -> Unit,
     onUpdateJourneyInfo: (String, Long) -> Unit,
@@ -80,6 +91,7 @@ fun CalmSettingsDialog(
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val ext = LocalExtendedStrings.current
+    val care = LocalCareStrings.current
     val currentLanguage = LocalAppLanguage.current
     val privacyUrl = stringResource(R.string.privacy_policy_url)
     val supportEmail = stringResource(R.string.support_email)
@@ -90,6 +102,15 @@ fun CalmSettingsDialog(
     var babyNickname by remember(journey) { mutableStateOf(journey.babyNickname) }
     var pregnancyWeeks by remember(journey) { mutableIntStateOf(journey.currentPregnancyWeek()) }
     var pregnancyDays by remember(journey) { mutableIntStateOf(journey.currentPregnancyDaysIntoWeek()) }
+
+    var babyShown by remember { mutableStateOf(babyCard.shown) }
+    var babyReminder by remember { mutableStateOf(babyCard.morningReminder) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        babyReminder = granted
+        if (!granted) onShowMessage(care.allowNotifications)
+    }
 
     var showDisclaimerDialog by remember { mutableStateOf(false) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
@@ -253,6 +274,29 @@ fun CalmSettingsDialog(
                     Switch(checked = gentlePulses, onCheckedChange = { gentlePulses = it })
                 }
 
+                SettingSwitch(
+                    title = care.babyDaily,
+                    description = care.babyDailyDesc,
+                    checked = babyShown,
+                    testTag = "settings_baby_message",
+                    onCheckedChange = { babyShown = it }
+                )
+                if (babyShown) {
+                    SettingSwitch(
+                        title = care.babyMorning,
+                        description = care.babyMorningDesc,
+                        checked = babyReminder,
+                        testTag = "settings_baby_reminder",
+                        onCheckedChange = { on ->
+                            when {
+                                !on || CalmReminderScheduler.hasNotificationPermission(context) -> babyReminder = on
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
+                    )
+                }
+
                 Column {
                     Text(
                         text = "${strings.dailyScreenFreeGoal}: ${goalMins.roundToInt()} ${ext.minShort}",
@@ -385,6 +429,7 @@ fun CalmSettingsDialog(
             Button(
                 onClick = {
                     onUpdateCalmPreferences(calmSound, gentlePulses, goalMins.roundToInt().toLong())
+                    onUpdateBabyCard(babyShown, babyShown && babyReminder)
                     val trimmedNick = babyNickname.trim().ifBlank { journey.babyNickname }
                     if (trimmedNick != journey.babyNickname || updatedDueEpochDay != journey.dueDateEpochDay) {
                         onUpdateJourneyInfo(trimmedNick, updatedDueEpochDay)
@@ -462,5 +507,29 @@ fun CalmSettingsDialog(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun SettingSwitch(
+    title: String,
+    description: String,
+    checked: Boolean,
+    testTag: String,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
