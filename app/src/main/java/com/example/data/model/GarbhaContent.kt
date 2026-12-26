@@ -962,12 +962,13 @@ object GarbhaContentCatalog {
             sanskritVerse = "Oṁ tryambakaṁ yajāmahe sugandhiṁ puṣṭi-vardhanam, urvārukam iva bandhanān mṛtyor mukṣīya mā'mṛtāt.",
             englishMeaning = "We honor the three-eyed nurturing source of life, fragrant and life-sustaining; may we be freed from all fear and illness into wholeness and vitality.",
             garbhaBenefit = "Traditionally chanted throughout pregnancy for deep physical resilience, calm heart rhythms, and protective stillness.",
-            audioUrls = listOf(
-                "https://commons.wikimedia.org/wiki/Special:FilePath/Mrityunjaya.ogg"
-            ),
-            durationLabel = "0:18",
+            audioUrls = emptyList(),
+            bundledAudio = "mantras/mahamrityunjaya.mp3",
+            isAiVoice = true,
+            durationLabel = "0:28",
             isShortMantra = true,
-            reciterAttribution = "Traditional Vedic Pronunciation • Rameshvar (Wikimedia Commons, Free Art License)",
+            reciterAttribution = "AI-generated voice, not a human recitation • kalsstockmedia on Pixabay (Pixabay Content License) • " +
+                "Mixed with a soft river sound • Played slightly slower and softer",
             pairedSound = CalmSoundCue.CHIMES
         ),
         GarbhaMantra(
@@ -1102,7 +1103,11 @@ data class GarbhaMantra(
     val reciterAttribution: String,
     val pairedSound: CalmSoundCue,
     /** Evens out recordings made at different levels; 1 is full volume. */
-    val playbackVolume: Float = 1f
+    val playbackVolume: Float = 1f,
+    /** A recording inside the app, under assets. It is used in place of [audioUrls]. */
+    val bundledAudio: String? = null,
+    /** Shown to her wherever the chant is listed, so nobody takes it for a person. */
+    val isAiVoice: Boolean = false
 )
 
 

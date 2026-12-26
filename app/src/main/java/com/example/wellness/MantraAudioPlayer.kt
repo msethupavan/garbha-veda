@@ -6,6 +6,7 @@ import android.media.MediaPlayer
 import android.media.PlaybackParams
 import android.media.audiofx.Equalizer
 import android.util.Log
+import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.GarbhaMantra
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,8 @@ data class MantraPlaybackState(
 /**
  * Plays human Sanskrit recitations fetched from Wikimedia Commons and the Internet Archive
  * (openly licensed Ogg or MP3 audio) with automatic on-device caching so repeat chants
- * and subsequent sessions work offline without delay.
+ * and subsequent sessions work offline without delay. A chant with [GarbhaMantra.bundledAudio] comes
+ * with the app instead.
  *
  * Uses a monotonic [playbackToken] so tapping Stop or Pause immediately aborts
  * in-flight downloads, pending MediaPlayer.prepareAsync callbacks, and between-chant delays.
@@ -431,14 +433,16 @@ class MantraAudioPlayer(
     private fun cacheFileFor(mantraId: String): File = File(cacheDir, "$mantraId.ogg")
 
     private fun scanCachedMantraIds(): Set<String> {
-        return cacheDir.listFiles()
-            ?.filter { it.isFile && it.name.endsWith(".ogg") && it.length() > 1024L }
-            ?.map { it.name.removeSuffix(".ogg") }
-            ?.toSet()
-            ?: emptySet()
+        val bundled: List<String> = GarbhaContentCatalog.mantras.filter { it.bundledAudio != null }.map { it.id }
+        val files: Array<File> = cacheDir.listFiles() ?: emptyArray()
+        val downloaded: List<String> = files
+            .filter { it.isFile && it.name.endsWith(".ogg") && it.length() > 1024L }
+            .map { it.name.removeSuffix(".ogg") }
+        return (bundled + downloaded).toSet()
     }
 
     private fun resolveOrDownloadAudio(mantra: GarbhaMantra, token: Long): File? {
+        mantra.bundledAudio?.let { return copyBundledAudio(it) }
         val targetFile = cacheFileFor(mantra.id)
         if (targetFile.exists() && targetFile.length() > 1024L) {
             return targetFile
@@ -449,6 +453,20 @@ class MantraAudioPlayer(
             if (downloaded != null) return downloaded
         }
         return null
+    }
+
+    /** Copied afresh each time, under its own name, so an older download of the same chant is never played. */
+    private fun copyBundledAudio(assetPath: String): File? {
+        val copy = File(cacheDir, "bundled_${assetPath.substringAfterLast('/')}")
+        return try {
+            appContext.assets.open(assetPath).use { input ->
+                FileOutputStream(copy).use { output -> input.copyTo(output) }
+            }
+            copy
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read $assetPath: ${e.message}")
+            null
+        }
     }
 
     private fun downloadWithRedirects(startUrl: String, destFile: File, token: Long): File? {

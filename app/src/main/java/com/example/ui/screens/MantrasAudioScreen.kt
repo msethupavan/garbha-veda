@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -223,7 +222,7 @@ fun MantrasAudioScreen(
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Verified,
+                                            imageVector = Icons.Filled.GraphicEq,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(14.dp)
@@ -233,7 +232,7 @@ fun MantrasAudioScreen(
                                                 MantraPlayerStatus.LOADING -> "Loading Vedic Audio..."
                                                 MantraPlayerStatus.PLAYING -> strings.chantingNow
                                                 MantraPlayerStatus.PAUSED -> ext.pauseAudio
-                                                else -> "${strings.garbhaMantras} • Authentic Audio"
+                                                else -> strings.garbhaMantras
                                             },
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.primary
@@ -253,7 +252,7 @@ fun MantrasAudioScreen(
                                             }
                                             "$repLabel • ${formatAudioMillis(playbackState.currentPositionMs)} / ${formatAudioMillis(playbackState.durationMs)}"
                                         } else {
-                                            "${activeMantra.scriptureSource} • ${activeMantra.durationLabel} • For Maa & ${journey.babyNickname}"
+                                            "${activeMantra.sourceLabel()} • ${activeMantra.durationLabel} • For Maa & ${journey.babyNickname}"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
@@ -650,7 +649,7 @@ private fun MantraCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = mantra.scriptureSource,
+                            text = mantra.sourceLabel(),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -732,6 +731,8 @@ private fun MantraCard(
         }
     }
 }
+
+private fun GarbhaMantra.sourceLabel(): String = if (isAiVoice) "$scriptureSource • AI voice" else scriptureSource
 
 @Composable
 private fun EyesClosedMantraDialog(
