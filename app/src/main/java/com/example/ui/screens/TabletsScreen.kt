@@ -89,6 +89,8 @@ import com.example.data.model.minuteOfDay
 import com.example.data.model.ownNotes
 import com.example.data.model.timingClash
 import com.example.data.model.whenToTake
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
 import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
@@ -134,6 +136,7 @@ fun TabletsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val ext = LocalExtendedStrings.current
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTablet by remember { mutableStateOf<PrenatalTablet?>(null) }
     var infoTablet by remember { mutableStateOf<PrenatalTablet?>(null) }
@@ -224,11 +227,11 @@ fun TabletsScreen(
                                 )
                             }
                             Text(
-                                text = "Note Your Daily Tablets",
+                                text = ext.tabletsEmptyTitle,
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                text = "Add Folic Acid, Iron, Calcium, Thyroid, or any doctor-prescribed tablet with its exact timing so the app gently reminds you each day.",
+                                text = ext.tabletsEmptySubtitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -241,7 +244,7 @@ fun TabletsScreen(
                             ) {
                                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.size(6.dp))
-                                Text("Add First Tablet")
+                                Text(ext.tabletsAddFirst)
                             }
                         }
                     }
@@ -316,7 +319,7 @@ fun TabletsScreen(
                     showAddDialog = true
                 },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Add Tablet") },
+                text = { Text(ext.tabletsAdd) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.testTag("add_tablet_fab")
@@ -397,6 +400,7 @@ private fun MealReminderHeader(
     onChangeTime: () -> Unit,
     onToggleReminder: (Boolean) -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val meal = tablets.first().meal()
     val reminderOn = tablets.any { it.reminderEnabled }
     Row(
@@ -414,7 +418,7 @@ private fun MealReminderHeader(
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = meal.reminderTitle,
+                text = meal.localizedLabel(ext),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -433,7 +437,7 @@ private fun MealReminderHeader(
             onClick = onChangeTime,
             modifier = Modifier.testTag("change_meal_time_${tablets.first().minuteOfDay()}")
         ) {
-            Icon(Icons.Filled.AccessTime, contentDescription = "Change time", modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.AccessTime, contentDescription = ext.change, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.size(6.dp))
             Text(tablets.first().timeLabel)
         }
@@ -467,7 +471,7 @@ private fun FloatingTabletTip(text: String, onDismiss: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Tip: $text",
+                text = "${LocalExtendedStrings.current.tabletsHelpfulTip}: $text",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f)
@@ -492,6 +496,7 @@ private fun TabletInfoDialog(
     onEditNote: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val info = TabletInfo.forName(name)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -501,27 +506,26 @@ private fun TabletInfoDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (ownNote.isNotBlank()) InfoSection("Your note", ownNote)
+                if (ownNote.isNotBlank()) InfoSection(ext.tabletsNotesLabel, ownNote)
                 if (info != null) {
-                    InfoSection("Why it helps", info.why)
-                    InfoSection("When to take it", info.whenToTake)
-                    InfoSection("Tip", info.tip)
-                    InfoSection("Possible side effects", info.sideEffects)
+                    InfoSection(ext.tabletsWhyItHelps, info.why)
+                    InfoSection(ext.tabletsWhenToTake, info.whenToTake)
+                    InfoSection(ext.tabletsHelpfulTip, info.tip)
+                    InfoSection(ext.tabletsSideEffects, info.sideEffects)
                     Text(
-                        text = "General information only. Your doctor's advice and dose always come first. " +
-                            "Call them if side effects are strong or don't go away.",
+                        text = ext.tabletsDoctorNotice,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else if (ownNote.isBlank()) {
-                    Text("We don't have details for this tablet. You can add what your doctor told you as a note.")
+                    Text(ext.tabletsEmptySubtitle)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(ext.ok) } },
         dismissButton = {
             if (onEditNote != null) {
-                TextButton(onClick = onEditNote) { Text(if (ownNote.isBlank()) "Add a note" else "Edit note") }
+                TextButton(onClick = onEditNote) { Text(ext.edit) }
             }
         }
     )
@@ -543,6 +547,7 @@ private fun TabletProgressHeroCard(
     hasNotifPermission: Boolean,
     onRequestPermission: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val progress = if (totalCount == 0) 0f else (takenCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f)
     val allTaken = totalCount > 0 && takenCount == totalCount
 
@@ -584,22 +589,22 @@ private fun TabletProgressHeroCard(
                         ) {
                             Icon(
                                 imageVector = if (allTaken) Icons.Filled.CheckCircle else Icons.Filled.Medication,
-                                contentDescription = "Daily tablets progress",
+                                contentDescription = ext.tabletsInfoTitle,
                                 tint = if (allTaken) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
                         Column {
                             Text(
-                                text = "Daily Tablets & Timings",
+                                text = ext.tabletsInfoTitle,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
                                 text = when {
-                                    totalCount == 0 -> "No tablets listed yet"
-                                    allTaken -> "All $totalCount tablets taken today"
-                                    else -> "$takenCount of $totalCount taken today • synced live"
+                                    totalCount == 0 -> ext.tabletsEmptyTitle
+                                    allTaken -> ext.tabletsAllDone
+                                    else -> "$takenCount/$totalCount • ${ext.tabletsTakenToday}"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
@@ -639,7 +644,7 @@ private fun TabletProgressHeroCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Next: ${nextPending.name} at ${nextPending.timeLabel} (${nextPending.whenToTake()})",
+                                text = "${ext.tabletsNextPrefix}: ${nextPending.name} • ${nextPending.timeLabel} (${nextPending.parsedMealTiming().localizedLabel(ext)})",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -674,13 +679,13 @@ private fun TabletProgressHeroCard(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Tap to allow gentle tablet reminders",
+                                    text = ext.tabletsEnableAlerts,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                             }
                             Text(
-                                text = "Allow",
+                                text = ext.ok,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary
@@ -703,6 +708,7 @@ private fun TabletScheduleCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val taken = tablet.takenToday()
     val ownNote = tablet.ownNotes()
     Card(
@@ -732,7 +738,7 @@ private fun TabletScheduleCard(
                 ) {
                     Icon(
                         imageVector = if (taken) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                        contentDescription = if (taken) "Marked taken today" else "Mark tablet taken",
+                        contentDescription = if (taken) ext.tabletsTakenToday else ext.tabletsMarkTaken,
                         tint = if (taken) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(30.dp)
                     )
@@ -769,7 +775,7 @@ private fun TabletScheduleCard(
                             shape = RoundedCornerShape(50)
                         ) {
                             Text(
-                                text = tablet.whenToTake(),
+                                text = tablet.parsedMealTiming().localizedLabel(ext),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -819,7 +825,7 @@ private fun TabletScheduleCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (taken) "Taken today" else if (leftOutOfReminder) "Not in this reminder" else "",
+                    text = if (taken) ext.tabletsTakenToday else if (leftOutOfReminder) ext.tabletsMarkTaken else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (taken) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -859,6 +865,7 @@ private fun AddEditTabletDialog(
     onSave: (String, String, TabletMealTiming, Int, Int, String, CalmSoundCue) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var dosage by remember { mutableStateOf(existing?.dosage ?: "1 tablet") }
     var mealTiming by remember { mutableStateOf(existing?.parsedMealTiming() ?: TabletMealTiming.AFTER_MEAL) }
@@ -899,7 +906,7 @@ private fun AddEditTabletDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (existing == null) "Note a Prenatal Tablet" else "Edit Tablet Schedule",
+                text = if (existing == null) ext.tabletsAdd else ext.tabletsEdit,
                 style = MaterialTheme.typography.headlineSmall
             )
         },
@@ -937,7 +944,7 @@ private fun AddEditTabletDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(80) },
-                    label = { Text("Tablet / Supplement Name *") },
+                    label = { Text(ext.tabletsNameLabel) },
                     placeholder = { Text("e.g., Folic Acid 5mg, Iron, Thyroid") },
                     trailingIcon = if (info == null) null else {
                         {
@@ -956,7 +963,7 @@ private fun AddEditTabletDialog(
                 OutlinedTextField(
                     value = dosage,
                     onValueChange = { dosage = it.take(40) },
-                    label = { Text("Dosage") },
+                    label = { Text(ext.tabletsDosageLabel) },
                     placeholder = { Text("e.g., 1 tablet, 500 mg") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -965,7 +972,7 @@ private fun AddEditTabletDialog(
                         .testTag("tablet_dosage_input")
                 )
 
-                Text("When do you take it?", style = MaterialTheme.typography.labelLarge)
+                Text(ext.tabletsWhenToTake, style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -979,7 +986,7 @@ private fun AddEditTabletDialog(
                                 mealChosen = true
                                 if (option != meal) chooseMeal(option)
                             },
-                            label = { Text(option.label) },
+                            label = { Text(option.localizedLabel(ext)) },
                             modifier = Modifier.testTag("tablet_meal_${option.name.lowercase()}")
                         )
                     }
@@ -994,7 +1001,7 @@ private fun AddEditTabletDialog(
                         FilterChip(
                             selected = mealTiming == option,
                             onClick = { mealTiming = option },
-                            label = { Text(meal.describe(option)) }
+                            label = { Text(option.localizedLabel(ext)) }
                         )
                     }
                 }
@@ -1023,8 +1030,8 @@ private fun AddEditTabletDialog(
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it.take(200) },
-                        label = { Text("Your note (optional)") },
-                        placeholder = { Text("Anything your doctor told you") },
+                        label = { Text(ext.tabletsNotesLabel) },
+                        placeholder = { Text(ext.optional) },
                         minLines = 2,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
@@ -1035,10 +1042,10 @@ private fun AddEditTabletDialog(
                     TextButton(
                         onClick = { showNotes = true },
                         modifier = Modifier.testTag("tablet_add_note_button")
-                    ) { Text("Add a note (optional)") }
+                    ) { Text(ext.tabletsNotesLabel) }
                 }
 
-                Text("Gentle Reminder Cue", style = MaterialTheme.typography.labelMedium)
+                Text(ext.soundCueLabel, style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1049,7 +1056,7 @@ private fun AddEditTabletDialog(
                         FilterChip(
                             selected = soundCue == cue,
                             onClick = { soundCue = cue },
-                            label = { Text(cue.label.substringBefore(" ")) }
+                            label = { Text(cue.localizedLabel(ext)) }
                         )
                     }
                 }
@@ -1073,11 +1080,11 @@ private fun AddEditTabletDialog(
                 enabled = name.isNotBlank(),
                 modifier = Modifier.testTag("save_tablet_button")
             ) {
-                Text(if (existing == null) "Save Tablet" else "Update")
+                Text(if (existing == null) ext.tabletsSave else ext.done)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(ext.cancel) }
         }
     )
 

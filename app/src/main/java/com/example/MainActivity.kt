@@ -97,9 +97,11 @@ import com.example.data.remote.GarbhaRepository
 import com.example.i18n.AppLanguage
 import com.example.i18n.AppStrings
 import com.example.i18n.AppStringsCatalog
+import com.example.i18n.ExtendedStringsCatalog
 import com.example.i18n.LanguageStore
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
 import com.example.ui.screens.CalmSettingsDialog
 import com.example.ui.screens.CareScheduleScreen
 import com.example.ui.screens.CareSection
@@ -167,6 +169,7 @@ fun GarbhaAppRoot() {
 
     var appLanguage by remember { mutableStateOf(LanguageStore.load(context)) }
     val appStrings = remember(appLanguage) { AppStringsCatalog.forLanguage(appLanguage) }
+    val extendedStrings = remember(appLanguage) { ExtendedStringsCatalog.forLanguage(appLanguage) }
 
     fun updateLanguage(language: AppLanguage) {
         appLanguage = language
@@ -193,7 +196,8 @@ fun GarbhaAppRoot() {
 
     CompositionLocalProvider(
         LocalAppLanguage provides appLanguage,
-        LocalAppStrings provides appStrings
+        LocalAppStrings provides appStrings,
+        LocalExtendedStrings provides extendedStrings
     ) {
         val user = currentUser
         when {

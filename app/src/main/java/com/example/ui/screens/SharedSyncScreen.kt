@@ -88,15 +88,25 @@ import com.example.data.model.ReminderCategory
 import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.formatTime12Hour
+import com.example.i18n.ExtendedStrings
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
+import com.example.i18n.localizedTitle
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
 private enum class SharedSyncFilter { ALL, DAILY_TASKS, JOINT_TASKS, MILESTONES }
-private enum class AddSharedItemType(val label: String) {
-    JOINT_TASK("Joint Task"),
-    DAILY_ROUTINE("Daily Task"),
-    MILESTONE("Milestone")
+private enum class AddSharedItemType {
+    JOINT_TASK,
+    DAILY_ROUTINE,
+    MILESTONE;
+
+    fun localizedLabel(strings: com.example.i18n.AppStrings): String = when (this) {
+        JOINT_TASK -> strings.jointResponsibilitiesSection
+        DAILY_ROUTINE -> strings.dailyTasksSection
+        MILESTONE -> strings.sharedMilestonesSection
+    }
 }
 
 @Composable
@@ -129,6 +139,7 @@ fun SharedSyncScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
 
     var selectedFilter by remember { mutableStateOf(SharedSyncFilter.ALL) }
     var selectedAssignee by remember { mutableStateOf<TaskAssignee?>(null) }
@@ -186,7 +197,7 @@ fun SharedSyncScreen(
                         haptics.softBlossomTap(profile.warmHapticsEnabled)
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         cm?.setPrimaryClip(ClipData.newPlainText("Garbha Veda Partner Code", journey.inviteCode))
-                        onShowMessage("Partner code ${journey.inviteCode} copied!")
+                        onShowMessage("${ext.partnerCodePrefix}: ${journey.inviteCode}")
                     },
                     onSignInToSync = {
                         haptics.softBlossomTap(profile.warmHapticsEnabled)
@@ -209,7 +220,7 @@ fun SharedSyncScreen(
                             haptics.softBlossomTap(profile.warmHapticsEnabled)
                             selectedFilter = SharedSyncFilter.ALL
                         },
-                        label = { Text("All ($totalDone/$totalAll)") },
+                        label = { Text("${ext.all} ($totalDone/$totalAll)") },
                         modifier = Modifier.testTag("sync_filter_all")
                     )
                     FilterChip(
@@ -250,14 +261,14 @@ fun SharedSyncScreen(
                 item {
                     SyncSectionHeader(
                         title = strings.dailyTasksSection,
-                        subtitle = "Routines & prenatal tablets reset fresh each morning",
+                        subtitle = ext.routinesBanner,
                         badgeText = "$dailyDone/$dailyTotal"
                     )
                 }
                 if (sortedReminders.isEmpty() && sortedTablets.isEmpty()) {
                     item {
                         SyncEmptySectionCard(
-                            text = "No daily routines or tablets yet. Tap '+ Add Shared' to create a shared daily routine."
+                            text = ext.routinesEmptySubtitle
                         )
                     }
                 } else {
@@ -302,7 +313,7 @@ fun SharedSyncScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SyncSectionHeader(
                             title = strings.jointResponsibilitiesSection,
-                            subtitle = "Assign to Together, Maa, or Pita and check off live",
+                            subtitle = ext.liveSyncActiveNote,
                             badgeText = "$jointDone/$jointTotal"
                         )
                         Row(
@@ -317,7 +328,7 @@ fun SharedSyncScreen(
                                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                                     selectedAssignee = null
                                 },
-                                label = { Text("Everyone") },
+                                label = { Text(ext.all) },
                                 modifier = Modifier.testTag("sync_assignee_all")
                             )
                             TaskAssignee.entries.forEach { assignee ->
@@ -327,7 +338,7 @@ fun SharedSyncScreen(
                                         haptics.softBlossomTap(profile.warmHapticsEnabled)
                                         selectedAssignee = if (selectedAssignee == assignee) null else assignee
                                     },
-                                    label = { Text(assignee.shortLabel) },
+                                    label = { Text(assignee.localizedLabel(ext)) },
                                     modifier = Modifier.testTag("sync_assignee_${assignee.name.lowercase()}")
                                 )
                             }
@@ -337,7 +348,7 @@ fun SharedSyncScreen(
                 if (filteredJointTasks.isEmpty()) {
                     item {
                         SyncEmptySectionCard(
-                            text = "No joint responsibilities in this view yet. Add scan prep, hospital bag items, or daily support tasks."
+                            text = ext.emptyCategorySubtitle
                         )
                     }
                 } else {
@@ -367,14 +378,14 @@ fun SharedSyncScreen(
                 item {
                     SyncSectionHeader(
                         title = strings.sharedMilestonesSection,
-                        subtitle = "Celebrate scans, first kicks & pregnancy milestones together",
+                        subtitle = ext.milestonesSubtitle,
                         badgeText = "$milestonesDone/$milestonesTotal"
                     )
                 }
                 if (sortedMilestones.isEmpty() && sortedAppointments.isEmpty()) {
                     item {
                         SyncEmptySectionCard(
-                            text = "No milestones recorded yet. Add your first scan, baby kick, or trimester milestone to celebrate together."
+                            text = ext.emptyMilestonesSubtitle
                         )
                     }
                 } else {
@@ -424,7 +435,7 @@ fun SharedSyncScreen(
                 showAddDialog = true
             },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("Add Shared") },
+            text = { Text(ext.addTask) },
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
@@ -479,6 +490,7 @@ private fun CoupleLiveSyncHeaderCard(
     onSignInToSync: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val pulseTransition = rememberInfiniteTransition(label = "live_sync_pulse")
     val dotAlpha by pulseTransition.animateFloat(
         initialValue = 0.45f,
@@ -490,8 +502,8 @@ private fun CoupleLiveSyncHeaderCard(
         label = "pulse_alpha"
     )
 
-    val motherLabel = journey.motherName.ifBlank { "Maa" }
-    val fatherLabel = journey.fatherName.ifBlank { "Pita" }
+    val motherLabel = journey.motherName.ifBlank { ext.roleMaa }
+    val fatherLabel = journey.fatherName.ifBlank { ext.rolePita }
     val isLiveConnected = !isGuestMode && journey.partnerConnected()
 
     Card(
@@ -567,7 +579,7 @@ private fun CoupleLiveSyncHeaderCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Maa: $motherLabel",
+                            text = "${ext.roleMaa}: $motherLabel",
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -579,7 +591,7 @@ private fun CoupleLiveSyncHeaderCard(
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = "Pita: $fatherLabel",
+                            text = "${ext.rolePita}: $fatherLabel",
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -615,8 +627,8 @@ private fun CoupleLiveSyncHeaderCard(
                         Text(
                             text = when {
                                 isLiveConnected -> strings.liveCoupleSync
-                                isGuestMode -> "Local Mode"
-                                else -> "Invite Partner"
+                                isGuestMode -> ext.guestSyncNote.substringBefore(" •")
+                                else -> ext.connectPartner
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isLiveConnected) {
@@ -645,7 +657,7 @@ private fun CoupleLiveSyncHeaderCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Sign in with Google to sync tasks & milestones live with your partner.",
+                            text = ext.guestSyncNote,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
@@ -656,7 +668,7 @@ private fun CoupleLiveSyncHeaderCard(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             modifier = Modifier.testTag("sync_sign_in_button")
                         ) {
-                            Text("Sync Live", style = MaterialTheme.typography.labelMedium)
+                            Text(strings.liveCoupleSync, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -675,7 +687,7 @@ private fun CoupleLiveSyncHeaderCard(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Share code so ${if (profile.parsedRole() == ParentRole.MOTHER) "Pita" else "Maa"} sees check-offs live",
+                                text = ext.pairPartnerNote,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -693,7 +705,7 @@ private fun CoupleLiveSyncHeaderCard(
                         ) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Copy", style = MaterialTheme.typography.labelMedium)
+                            Text(ext.copyCode, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -715,17 +727,17 @@ private fun CoupleLiveSyncHeaderCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SyncMetricPill(
-                    label = "Daily",
+                    label = ext.dailyCountPrefix,
                     value = "$dailyDone/$dailyTotal",
                     modifier = Modifier.weight(1f)
                 )
                 SyncMetricPill(
-                    label = "Joint",
+                    label = ext.jointCountPrefix,
                     value = "$jointDone/$jointTotal",
                     modifier = Modifier.weight(1f)
                 )
                 SyncMetricPill(
-                    label = "Milestones",
+                    label = ext.milestonesCountPrefix,
                     value = "$milestonesDone/$milestonesTotal",
                     modifier = Modifier.weight(1f)
                 )
@@ -827,6 +839,7 @@ private fun SharedDailyRoutineCard(
     onToggle: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val done = reminder.completedToday()
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -874,7 +887,7 @@ private fun SharedDailyRoutineCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = "${reminder.timeLabel} • ${reminder.parsedCategory().label}",
+                            text = "${reminder.timeLabel} • ${reminder.parsedCategory().localizedLabel(ext)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -890,7 +903,7 @@ private fun SharedDailyRoutineCard(
                     CompletedByBadge(
                         completedByName = reminder.completedByName,
                         completedByRole = reminder.completedByRole,
-                        verb = "Done today"
+                        verb = ext.done
                     )
                 }
             }
@@ -913,6 +926,7 @@ private fun SharedDailyTabletCard(
     tablet: PrenatalTablet,
     onToggle: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val taken = tablet.takenToday()
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -962,7 +976,7 @@ private fun SharedDailyTabletCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "${tablet.timeLabel} • ${tablet.parsedMealTiming().label}",
+                        text = "${tablet.timeLabel} • ${tablet.parsedMealTiming().localizedLabel(ext)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -980,7 +994,7 @@ private fun SharedDailyTabletCard(
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
                     Text(
-                        text = "Taken",
+                        text = ext.tabletsTakenToday,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -997,6 +1011,7 @@ private fun SharedJointTaskCard(
     onToggle: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val assignee = task.parsedAssignee()
     val assigneeContainerColor = when (assignee) {
         TaskAssignee.BOTH -> MaterialTheme.colorScheme.tertiaryContainer
@@ -1055,7 +1070,7 @@ private fun SharedJointTaskCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = assignee.shortLabel,
+                            text = assignee.localizedLabel(ext),
                             style = MaterialTheme.typography.labelSmall,
                             color = assigneeTextColor,
                             fontWeight = FontWeight.SemiBold,
@@ -1067,7 +1082,7 @@ private fun SharedJointTaskCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = task.parsedCategory().label,
+                            text = task.parsedCategory().localizedLabel(ext),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -1090,7 +1105,7 @@ private fun SharedJointTaskCard(
                     CompletedByBadge(
                         completedByName = task.completedByName,
                         completedByRole = task.completedByRole,
-                        verb = "Checked off"
+                        verb = ext.done
                     )
                 }
             }
@@ -1116,6 +1131,7 @@ private fun SharedMilestoneCheckCard(
     onToggle: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
@@ -1162,7 +1178,7 @@ private fun SharedMilestoneCheckCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = "Wk ${milestone.pregnancyWeek}",
+                            text = "${ext.wkShort} ${milestone.pregnancyWeek}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
@@ -1174,7 +1190,7 @@ private fun SharedMilestoneCheckCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = milestone.parsedCategory().label,
+                            text = milestone.parsedCategory().localizedLabel(ext),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -1199,11 +1215,11 @@ private fun SharedMilestoneCheckCard(
                     CompletedByBadge(
                         completedByName = milestone.completedByName,
                         completedByRole = milestone.completedByRole,
-                        verb = "Celebrated"
+                        verb = ext.done
                     )
                 } else if (milestone.authorName.isNotBlank()) {
                     Text(
-                        text = "Added by ${milestone.authorName} (${milestone.parsedAuthorRole().sanskritTitle})",
+                        text = "${ext.writtenByPrefix} ${milestone.authorName} (${milestone.parsedAuthorRole().localizedTitle(ext)})",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1270,7 +1286,7 @@ private fun SharedAppointmentSyncCard(
                     textDecoration = if (appointment.completed) TextDecoration.LineThrough else TextDecoration.None
                 )
                 Text(
-                    text = "${appointment.dateText} at ${appointment.timeText}",
+                    text = "${appointment.dateText} • ${appointment.timeText}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -1305,11 +1321,12 @@ private fun CompletedByBadge(
     completedByRole: String,
     verb: String
 ) {
+    val ext = LocalExtendedStrings.current
     val label = if (completedByName.isNotBlank()) {
-        val roleTitle = if (completedByRole.isNotBlank()) ParentRole.fromRaw(completedByRole).sanskritTitle else ""
-        if (roleTitle.isNotBlank()) "$verb by $roleTitle • $completedByName" else "$verb by $completedByName"
+        val roleTitle = if (completedByRole.isNotBlank()) ParentRole.fromRaw(completedByRole).localizedTitle(ext) else ""
+        if (roleTitle.isNotBlank()) "${ext.completedByPrefix} $roleTitle • $completedByName" else "${ext.completedByPrefix} $completedByName"
     } else {
-        "$verb together"
+        "$verb • ${ext.ownerBoth}"
     }
     Text(
         text = label,
@@ -1328,6 +1345,8 @@ private fun AddSharedSyncItemDialog(
     onAddMilestone: (String, String, Int, MilestoneCategory) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     var itemType by remember { mutableStateOf(initialType) }
     var title by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
@@ -1341,7 +1360,7 @@ private fun AddSharedSyncItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Shared Responsibility", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(ext.addJointTaskTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -1354,7 +1373,7 @@ private fun AddSharedSyncItemDialog(
                         FilterChip(
                             selected = itemType == type,
                             onClick = { itemType = type },
-                            label = { Text(type.label) },
+                            label = { Text(type.localizedLabel(strings)) },
                             modifier = Modifier.testTag("add_shared_type_${type.name.lowercase()}")
                         )
                     }
@@ -1366,18 +1385,18 @@ private fun AddSharedSyncItemDialog(
                     label = {
                         Text(
                             when (itemType) {
-                                AddSharedItemType.JOINT_TASK -> "Joint Task *"
-                                AddSharedItemType.DAILY_ROUTINE -> "Daily Routine *"
-                                AddSharedItemType.MILESTONE -> "Milestone Title *"
+                                AddSharedItemType.JOINT_TASK -> ext.taskTitleLabel
+                                AddSharedItemType.DAILY_ROUTINE -> ext.routinesNameLabel
+                                AddSharedItemType.MILESTONE -> ext.milestoneTitleLabel
                             }
                         )
                     },
                     placeholder = {
                         Text(
                             when (itemType) {
-                                AddSharedItemType.JOINT_TASK -> "e.g., Pack ultrasound folder & hospital IDs"
-                                AddSharedItemType.DAILY_ROUTINE -> "e.g., Evening walk & saffron milk together"
-                                AddSharedItemType.MILESTONE -> "e.g., 20-Week Anomaly Scan & Heartbeat"
+                                AddSharedItemType.JOINT_TASK -> ext.addJointTaskTitle
+                                AddSharedItemType.DAILY_ROUTINE -> ext.routinesPlaceholder
+                                AddSharedItemType.MILESTONE -> ext.newMilestoneTitle
                             }
                         )
                     },
@@ -1390,7 +1409,7 @@ private fun AddSharedSyncItemDialog(
 
                 when (itemType) {
                     AddSharedItemType.JOINT_TASK -> {
-                        Text("Assigned To", style = MaterialTheme.typography.labelMedium)
+                        Text(ext.assignedToLabel, style = MaterialTheme.typography.labelMedium)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1399,12 +1418,12 @@ private fun AddSharedSyncItemDialog(
                                 FilterChip(
                                     selected = taskAssignee == who,
                                     onClick = { taskAssignee = who },
-                                    label = { Text(who.shortLabel) },
+                                    label = { Text(who.localizedLabel(ext)) },
                                     modifier = Modifier.testTag("shared_assign_${who.name.lowercase()}")
                                 )
                             }
                         }
-                        Text("Category", style = MaterialTheme.typography.labelMedium)
+                        Text(ext.categoryLabel, style = MaterialTheme.typography.labelMedium)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1415,14 +1434,14 @@ private fun AddSharedSyncItemDialog(
                                 FilterChip(
                                     selected = taskCategory == cat,
                                     onClick = { taskCategory = cat },
-                                    label = { Text(cat.label) }
+                                    label = { Text(cat.localizedLabel(ext)) }
                                 )
                             }
                         }
                         OutlinedTextField(
                             value = note,
                             onValueChange = { note = it.take(280) },
-                            label = { Text("Note (optional)") },
+                            label = { Text(ext.helpfulNoteLabel) },
                             minLines = 2,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -1430,7 +1449,7 @@ private fun AddSharedSyncItemDialog(
                     }
 
                     AddSharedItemType.DAILY_ROUTINE -> {
-                        Text("Reminder Time", style = MaterialTheme.typography.labelMedium)
+                        Text(ext.reminderTime, style = MaterialTheme.typography.labelMedium)
                         ReminderTimeField(
                             hour = routineHour,
                             minute = routineMinute,
@@ -1440,7 +1459,7 @@ private fun AddSharedSyncItemDialog(
                             },
                             modifier = Modifier.testTag("shared_routine_time_button")
                         )
-                        Text("Category", style = MaterialTheme.typography.labelMedium)
+                        Text(ext.categoryLabel, style = MaterialTheme.typography.labelMedium)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1451,7 +1470,7 @@ private fun AddSharedSyncItemDialog(
                                 FilterChip(
                                     selected = routineCategory == cat,
                                     onClick = { routineCategory = cat },
-                                    label = { Text(cat.label) }
+                                    label = { Text(cat.localizedLabel(ext)) }
                                 )
                             }
                         }
@@ -1463,10 +1482,10 @@ private fun AddSharedSyncItemDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Pregnancy Week: $milestoneWeek", style = MaterialTheme.typography.titleSmall)
+                            Text("${ext.pregnancyWeekLabel}: $milestoneWeek", style = MaterialTheme.typography.titleSmall)
                             Row {
-                                TextButton(onClick = { if (milestoneWeek > 4) milestoneWeek-- }) { Text("-1w") }
-                                TextButton(onClick = { if (milestoneWeek < 40) milestoneWeek++ }) { Text("+1w") }
+                                TextButton(onClick = { if (milestoneWeek > 4) milestoneWeek-- }) { Text("-1${ext.wkShort}") }
+                                TextButton(onClick = { if (milestoneWeek < 40) milestoneWeek++ }) { Text("+1${ext.wkShort}") }
                             }
                         }
                         Row(
@@ -1479,15 +1498,15 @@ private fun AddSharedSyncItemDialog(
                                 FilterChip(
                                     selected = milestoneCategory == cat,
                                     onClick = { milestoneCategory = cat },
-                                    label = { Text(cat.label) }
+                                    label = { Text(cat.localizedLabel(ext)) }
                                 )
                             }
                         }
                         OutlinedTextField(
                             value = note,
                             onValueChange = { note = it.take(500) },
-                            label = { Text("Details or Blessing Note") },
-                            placeholder = { Text("e.g., Both Maa & Pita ready with questions for OB") },
+                            label = { Text(ext.milestoneContentLabel) },
+                            placeholder = { Text(ext.optional) },
                             minLines = 2,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -1515,11 +1534,11 @@ private fun AddSharedSyncItemDialog(
                 enabled = title.isNotBlank(),
                 modifier = Modifier.testTag("save_shared_sync_item_button")
             ) {
-                Text("Save & Sync")
+                Text(ext.saveTask)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(ext.cancel) }
         }
     )
 }

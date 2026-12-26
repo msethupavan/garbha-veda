@@ -58,6 +58,9 @@ import com.example.data.model.PartnerTaskCategory
 import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
+import com.example.i18n.localizedTitle
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
@@ -74,6 +77,7 @@ fun PartnerChecklistScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     var selectedCategory by remember { mutableStateOf<PartnerTaskCategory?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -137,11 +141,7 @@ fun PartnerChecklistScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = if (isGuestMode) {
-                                        "Daily support, scans & hospital bag prep on this device"
-                                    } else {
-                                        "Synced live so Maa & Pita stay ready together"
-                                    },
+                                    text = if (isGuestMode) ext.guestSyncNote else ext.liveSyncActiveNote,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
                                 )
@@ -197,7 +197,7 @@ fun PartnerChecklistScreen(
                             haptics.softBlossomTap(profile.warmHapticsEnabled)
                             selectedCategory = null
                         },
-                        label = { Text("All ($totalCount)") },
+                        label = { Text("${ext.all} ($totalCount)") },
                         modifier = Modifier.testTag("partner_cat_all")
                     )
                     PartnerTaskCategory.entries.forEach { cat ->
@@ -208,7 +208,7 @@ fun PartnerChecklistScreen(
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
                                 selectedCategory = cat
                             },
-                            label = { Text("${cat.label} ($catCount)") },
+                            label = { Text("${cat.localizedLabel(ext)} ($catCount)") },
                             modifier = Modifier.testTag("partner_cat_${cat.name.lowercase()}")
                         )
                     }
@@ -234,9 +234,9 @@ fun PartnerChecklistScreen(
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
                             )
-                            Text("No items in this category yet", style = MaterialTheme.typography.titleMedium)
+                            Text(ext.emptyCategoryTitle, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "Tap 'Add Task' to add groceries, hospital bag items, scan files, or a thoughtful surprise for Maa.",
+                                text = ext.emptyCategorySubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -271,7 +271,7 @@ fun PartnerChecklistScreen(
                 showAddDialog = true
             },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("Add Task") },
+            text = { Text(ext.addTask) },
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
@@ -299,6 +299,7 @@ private fun PartnerTaskCard(
     onToggle: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
@@ -346,7 +347,7 @@ private fun PartnerTaskCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = task.parsedAssignee().shortLabel,
+                            text = task.parsedAssignee().localizedLabel(ext),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontWeight = FontWeight.SemiBold,
@@ -358,7 +359,7 @@ private fun PartnerTaskCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = task.parsedCategory().label,
+                            text = task.parsedCategory().localizedLabel(ext),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -380,10 +381,10 @@ private fun PartnerTaskCard(
                 }
                 if (task.completed && task.completedByName.isNotBlank()) {
                     val roleTitle = if (task.completedByRole.isNotBlank()) {
-                        ParentRole.fromRaw(task.completedByRole).sanskritTitle
+                        ParentRole.fromRaw(task.completedByRole).localizedTitle(ext)
                     } else ""
                     Text(
-                        text = if (roleTitle.isNotBlank()) "Checked by $roleTitle • ${task.completedByName}" else "Checked by ${task.completedByName}",
+                        text = if (roleTitle.isNotBlank()) "${ext.completedByPrefix} $roleTitle • ${task.completedByName}" else "${ext.completedByPrefix} ${task.completedByName}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
@@ -412,6 +413,7 @@ private fun AddPartnerTaskDialog(
     onSave: (String, PartnerTaskCategory, String, TaskAssignee) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(initialCategory) }
     var assignee by remember { mutableStateOf(TaskAssignee.FATHER) }
@@ -419,21 +421,21 @@ private fun AddPartnerTaskDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Joint Care Task", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(ext.addJointTaskTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(120) },
-                    label = { Text("Task *") },
-                    placeholder = { Text("e.g., Pack maternity cotton gowns & IDs") },
+                    label = { Text(ext.taskTitleLabel) },
+                    placeholder = { Text(ext.addJointTaskTitle) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("partner_task_title_input")
                 )
-                Text("Assigned To", style = MaterialTheme.typography.labelMedium)
+                Text(ext.assignedToLabel, style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -442,11 +444,11 @@ private fun AddPartnerTaskDialog(
                         FilterChip(
                             selected = assignee == who,
                             onClick = { assignee = who },
-                            label = { Text(who.shortLabel) }
+                            label = { Text(who.localizedLabel(ext)) }
                         )
                     }
                 }
-                Text("Category", style = MaterialTheme.typography.labelMedium)
+                Text(ext.categoryLabel, style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -457,15 +459,15 @@ private fun AddPartnerTaskDialog(
                         FilterChip(
                             selected = category == cat,
                             onClick = { category = cat },
-                            label = { Text(cat.label) }
+                            label = { Text(cat.localizedLabel(ext)) }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it.take(280) },
-                    label = { Text("Helpful Note (optional)") },
-                    placeholder = { Text("e.g., Keep in top zip pocket of bag") },
+                    label = { Text(ext.helpfulNoteLabel) },
+                    placeholder = { Text(ext.optional) },
                     minLines = 2,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -480,11 +482,11 @@ private fun AddPartnerTaskDialog(
                 enabled = title.isNotBlank(),
                 modifier = Modifier.testTag("save_partner_task_button")
             ) {
-                Text("Save Task")
+                Text(ext.saveTask)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(ext.cancel) }
         }
     )
 }

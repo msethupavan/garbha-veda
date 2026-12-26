@@ -60,6 +60,8 @@ import com.example.data.model.formatEpochDay
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedTitle
 import kotlin.math.roundToInt
 
 @Composable
@@ -77,6 +79,7 @@ fun CalmSettingsDialog(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val currentLanguage = LocalAppLanguage.current
     val privacyUrl = stringResource(R.string.privacy_policy_url)
     val supportEmail = stringResource(R.string.support_email)
@@ -105,9 +108,9 @@ fun CalmSettingsDialog(
             ) {
                 Text(
                     text = if (isGuestMode) {
-                        "Local Guest Mode (saved on this device) • Sign in with Google to link husband & wife"
+                        ext.settingsGuestBanner
                     } else {
-                        "${profile.displayName} (${profile.parsedRole().sanskritTitle}) • Partner Code: ${journey.inviteCode}"
+                        "${profile.displayName} (${profile.parsedRole().localizedTitle(ext)}) • ${ext.partnerCodePrefix}: ${journey.inviteCode}"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
@@ -190,7 +193,7 @@ fun CalmSettingsDialog(
                                     Icon(Icons.Filled.Remove, contentDescription = "Decrease week")
                                 }
                                 Text(
-                                    text = "Wk $pregnancyWeeks + ${pregnancyDays}d",
+                                    text = "${ext.wkShort} $pregnancyWeeks + ${pregnancyDays}${ext.dayShort}",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
@@ -214,12 +217,12 @@ fun CalmSettingsDialog(
                                 FilterChip(
                                     selected = pregnancyDays == day,
                                     onClick = { pregnancyDays = day },
-                                    label = { Text("+${day}d") }
+                                    label = { Text("+${day}${ext.dayShort}") }
                                 )
                             }
                         }
                         Text(
-                            text = "Est. Due Date: ${formatEpochDay(updatedDueEpochDay)}",
+                            text = "${ext.estDueDatePrefix}: ${formatEpochDay(updatedDueEpochDay)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -233,7 +236,7 @@ fun CalmSettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(strings.natureSoundsLabel, style = MaterialTheme.typography.titleSmall)
-                        Text("Offline rain, river, breeze & tanpura tones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ext.natureSoundsDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = calmSound, onCheckedChange = { calmSound = it })
                 }
@@ -245,14 +248,14 @@ fun CalmSettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(strings.gentlePulsesLabel, style = MaterialTheme.typography.titleSmall)
-                        Text("Soft heartbeat & breathing rhythm instead of sharp buzzes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ext.gentlePulsesDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = gentlePulses, onCheckedChange = { gentlePulses = it })
                 }
 
                 Column {
                     Text(
-                        text = "${strings.dailyScreenFreeGoal}: ${goalMins.roundToInt()} min",
+                        text = "${strings.dailyScreenFreeGoal}: ${goalMins.roundToInt()} ${ext.minShort}",
                         style = MaterialTheme.typography.titleSmall
                     )
                     Slider(
@@ -370,7 +373,7 @@ fun CalmSettingsDialog(
                 }
 
                 Text(
-                    text = "Garbha Veda v${BuildConfig.VERSION_NAME} • Private Couple Sanctuary",
+                    text = "Garbha Veda v${BuildConfig.VERSION_NAME} • ${ext.appVersionFooter}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -401,20 +404,20 @@ fun CalmSettingsDialog(
     if (showDisclaimerDialog) {
         AlertDialog(
             onDismissRequest = { showDisclaimerDialog = false },
-            title = { Text("Medical & Wellness Disclaimer", style = MaterialTheme.typography.headlineSmall) },
+            title = { Text(ext.disclaimerTitle, style = MaterialTheme.typography.headlineSmall) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Garbha Veda is designed for Garbha Sanskar enrichment, mindful relaxation, traditional Ayurvedic nutrition inspiration, and personal pregnancy journaling.",
+                        text = ext.disclaimerBody1,
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        text = "It is not a medical device and does not provide medical diagnosis, clinical advice, or emergency care. Always consult a qualified OB-GYN, midwife, or healthcare provider regarding fetal kick counts, prenatal tablets, blood pressure, diet changes, or any symptoms.",
+                        text = ext.disclaimerBody2,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Support & Privacy Contact: $supportEmail",
+                        text = "${ext.supportContactPrefix}: $supportEmail",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -422,7 +425,7 @@ fun CalmSettingsDialog(
             },
             confirmButton = {
                 Button(onClick = { showDisclaimerDialog = false }) {
-                    Text("Understood")
+                    Text(ext.understood)
                 }
             }
         )
@@ -431,10 +434,10 @@ fun CalmSettingsDialog(
     if (showResetConfirmDialog && onResetGuestData != null) {
         AlertDialog(
             onDismissRequest = { showResetConfirmDialog = false },
-            title = { Text("Clear Local Guest Data?", style = MaterialTheme.typography.headlineSmall) },
+            title = { Text(ext.clearGuestConfirmTitle, style = MaterialTheme.typography.headlineSmall) },
             text = {
                 Text(
-                    text = "This will erase your locally saved Guest logs, tablets, doctor visits, milestones, and checklist progress on this device.",
+                    text = ext.clearGuestConfirmBody,
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -450,12 +453,12 @@ fun CalmSettingsDialog(
                         contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
-                    Text("Clear Data")
+                    Text(ext.clearDataButton)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetConfirmDialog = false }) {
-                    Text("Cancel")
+                    Text(ext.cancel)
                 }
             }
         )

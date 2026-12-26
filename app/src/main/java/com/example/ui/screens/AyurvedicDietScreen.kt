@@ -64,6 +64,7 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.TrimesterDietPlan
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
 import com.example.wellness.WarmHapticEngine
 
 @Composable
@@ -74,6 +75,7 @@ fun AyurvedicDietScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val currentWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyWeek() }
     val currentTrimester = remember(currentWeek) { journey.trimester(currentWeek) }
     val currentMonth = remember(currentWeek) { ((currentWeek - 1) / 4 + 1).coerceIn(1, 9) }
@@ -125,9 +127,9 @@ fun AyurvedicDietScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            1 to "${strings.trimesterPrefix} 1 (Wks 1–13)",
-                            2 to "${strings.trimesterPrefix} 2 (Wks 14–27)",
-                            3 to "${strings.trimesterPrefix} 3 (Wks 28–40)"
+                            1 to "${strings.trimesterPrefix} 1 (${ext.wkShort} 1–13)",
+                            2 to "${strings.trimesterPrefix} 2 (${ext.wkShort} 14–27)",
+                            3 to "${strings.trimesterPrefix} 3 (${ext.wkShort} 28–40)"
                         ).forEach { (tri, label) ->
                             val isCurrent = tri == currentTrimester
                             FilterChip(
@@ -137,7 +139,7 @@ fun AyurvedicDietScreen(
                                     selectedTrimester = tri
                                 },
                                 label = {
-                                    Text(if (isCurrent) "$label • Now" else label)
+                                    Text(if (isCurrent) "$label • ${ext.today}" else label)
                                 },
                                 leadingIcon = if (isCurrent) {
                                     {

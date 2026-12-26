@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.formatTime12Hour
+import com.example.i18n.LocalExtendedStrings
 
 /** Shows a reminder's time; tapping it opens a clock to change it. */
 @Composable
@@ -45,6 +46,7 @@ internal fun ReminderTimeField(
     onTimeChange: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExtendedStrings.current
     var showTimePicker by remember { mutableStateOf(false) }
 
     Row(
@@ -52,7 +54,7 @@ internal fun ReminderTimeField(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClickLabel = "Change time", role = Role.Button) { showTimePicker = true }
+            .clickable(onClickLabel = ext.change, role = Role.Button) { showTimePicker = true }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -70,7 +72,7 @@ internal fun ReminderTimeField(
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = "Change",
+            text = ext.change,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary
         )
@@ -98,6 +100,7 @@ internal fun ReminderTimePickerDialog(
     onConfirm: (Int, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val state = rememberTimePickerState(
         initialHour = initialHour,
         initialMinute = initialMinute,
@@ -109,7 +112,7 @@ internal fun ReminderTimePickerDialog(
         onDismissRequest = onDismiss,
         // The clock is wider than the default dialog on small phones
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = { Text("Reminder Time", style = MaterialTheme.typography.titleLarge) },
+        title = { Text(ext.reminderTime, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -117,7 +120,7 @@ internal fun ReminderTimePickerDialog(
             ) {
                 if (typing) TimeInput(state = state) else TimePicker(state = state)
                 TextButton(onClick = { typing = !typing }) {
-                    Text(if (typing) "Use the clock instead" else "Type the time instead")
+                    Text(if (typing) ext.useClockInstead else ext.typeTimeInstead)
                 }
             }
         },
@@ -125,10 +128,10 @@ internal fun ReminderTimePickerDialog(
             Button(
                 onClick = { onConfirm(state.hour, state.minute) },
                 modifier = Modifier.testTag("confirm_reminder_time_button")
-            ) { Text("Set Time") }
+            ) { Text(ext.setTime) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(ext.cancel) }
         }
     )
 }

@@ -84,6 +84,8 @@ import com.example.data.model.DailyHealthLog
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
 import com.example.ui.theme.CalmWaterTeal
 import com.example.ui.theme.DeepIndigoSky
 import com.example.ui.theme.GoldenDiya
@@ -285,6 +287,7 @@ private fun EyesRestSanctuarySection(
     onToggleBreathHaptics: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val ext = LocalExtendedStrings.current
     val todayMins = (todayLog?.screenFreeMinutes ?: 0L).toInt()
     val goalMins = profile.dailyScreenFreeGoalMins.toInt().coerceAtLeast(15)
     val progress = (todayMins.toFloat() / goalMins.toFloat()).coerceIn(0f, 1f)
@@ -323,7 +326,7 @@ private fun EyesRestSanctuarySection(
                     color = Color(0xFFFFFBF5)
                 )
                 Text(
-                    text = "Put down social feeds. Rest your eyes with offline rain, river, or tanpura sounds and gentle breathing pulses.",
+                    text = ext.calmSanctuarySub,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFF3E4D2)
                 )
@@ -347,7 +350,7 @@ private fun EyesRestSanctuarySection(
                 ) {
                     Text("Today's Screen-Free Rest", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "$todayMins / $goalMins min",
+                        text = "$todayMins / $goalMins ${ext.minShort}",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.secondary,
                         fontWeight = FontWeight.Bold
@@ -422,13 +425,13 @@ private fun EyesRestSanctuarySection(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = cue.label,
+                                            text = cue.localizedLabel(ext),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                         )
                                         Icon(
                                             imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                            contentDescription = if (isPlaying) "Stop ${cue.label}" else "Play ${cue.label}",
+                                            contentDescription = if (isPlaying) "${ext.stopAudio} ${cue.localizedLabel(ext)}" else "${ext.playAudio} ${cue.localizedLabel(ext)}",
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -469,7 +472,7 @@ private fun EyesRestSanctuarySection(
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
                                 onSelectMinutes(mins)
                             },
-                            label = { Text("${mins}m") },
+                            label = { Text("$mins ${ext.minShort}") },
                             enabled = !timerState.running,
                             modifier = Modifier.weight(1f)
                         )
@@ -522,7 +525,7 @@ private fun EyesRestSanctuarySection(
                             .height(52.dp)
                             .testTag("stop_sanctuary_button")
                     ) {
-                        Text("Finish & Save Rest Minutes")
+                        Text(ext.stopSession)
                     }
                 } else {
                     Button(
@@ -538,7 +541,7 @@ private fun EyesRestSanctuarySection(
                     ) {
                         Icon(Icons.Filled.SelfImprovement, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Enter Dim Eyes-Rest Mode (${timerState.selectedMinutes} min)")
+                        Text("${ext.startSession} (${timerState.selectedMinutes} ${ext.minShort})")
                     }
                 }
 
@@ -576,6 +579,7 @@ private fun LotusBreathSyncGame(
     soundEngine: CalmSoundEngine,
     onCompleteCycleBonus: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     var active by remember { mutableStateOf(false) }
     var phaseText by remember { mutableStateOf("Tap Start to Bloom With Baby") }
     var completedCycles by remember { mutableIntStateOf(0) }
@@ -702,7 +706,7 @@ private fun LotusBreathSyncGame(
                     .height(50.dp)
                     .testTag("lotus_breath_toggle_button")
             ) {
-                Text(if (active) "Pause Lotus Breath" else "Start Guided Pranayama")
+                Text(if (active) ext.pauseAudio else ext.beginPractice)
             }
         }
     }
@@ -714,6 +718,7 @@ private fun VedicMandalaRagaGame(
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine
 ) {
+    val ext = LocalExtendedStrings.current
     val scope = rememberCoroutineScope()
     val petalCount = 8
     var sequence by remember { mutableStateOf(listOf(0, 2, 4)) }
@@ -901,7 +906,7 @@ private fun VedicMandalaRagaGame(
                     .fillMaxWidth()
                     .testTag("play_mandala_melody_button")
             ) {
-                Text(if (isDemoPlaying) "Stop Melody" else "Play Gentle Raga Melody")
+                Text(if (isDemoPlaying) ext.stopAudio else ext.playAudio)
             }
         }
     }
@@ -1031,6 +1036,7 @@ fun DimEyesRestOverlay(
     timerState: SanctuaryTimerState,
     onExit: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val m = timerState.remainingSeconds / 60
     val s = timerState.remainingSeconds % 60
     val transition = rememberInfiniteTransition(label = "rest_glow")
@@ -1079,8 +1085,8 @@ fun DimEyesRestOverlay(
                 color = Color(0xFFE8A838)
             )
             Text(
-                text = timerState.activeSound?.let { "Playing ${it.label} • Place phone aside & breathe slowly" }
-                    ?: "Place your phone gently aside and follow the slow breathing vibration pulses.",
+                text = timerState.activeSound?.let { "${it.localizedLabel(ext)} • ${ext.calmSanctuarySub}" }
+                    ?: ext.calmSanctuarySub,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFB5A38E),
                 textAlign = TextAlign.Center
@@ -1091,7 +1097,7 @@ fun DimEyesRestOverlay(
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.testTag("exit_eyes_rest_overlay_button")
             ) {
-                Text("Wake Sanctuary & Save Rest", color = Color(0xFFE0B472))
+                Text(ext.endSession, color = Color(0xFFE0B472))
             }
         }
     }

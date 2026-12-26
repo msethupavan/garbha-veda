@@ -85,6 +85,8 @@ import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.formatTime12Hour
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
 import com.example.wellness.AlarmGroup
 import com.example.wellness.CalmReminderScheduler
 import com.example.wellness.CalmSoundEngine
@@ -133,6 +135,7 @@ fun CareScheduleScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     var showAddReminderDialog by remember { mutableStateOf(false) }
     var showAddAppointmentDialog by remember { mutableStateOf(false) }
 
@@ -352,7 +355,7 @@ fun CareScheduleScreen(
                         ) {
                             Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                             Text(
-                                text = "Soft chimes and gentle rhythmic vibration pulses replace jarring alarm tones. Both partners see daily checkoffs live.",
+                                text = ext.routinesBanner,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -363,8 +366,8 @@ fun CareScheduleScreen(
                 if (reminders.isEmpty()) {
                     item {
                         EmptyCareCard(
-                            title = "No daily routines yet",
-                            subtitle = "Tap + to add hydration, prenatal vitamins, walk, or eyes-rest nudges."
+                            title = ext.routinesEmptyTitle,
+                            subtitle = ext.routinesEmptySubtitle
                         )
                     }
                 } else {
@@ -416,8 +419,8 @@ fun CareScheduleScreen(
                 if (appointments.isEmpty()) {
                     item {
                         EmptyCareCard(
-                            title = "No doctor appointments scheduled",
-                            subtitle = "Tap + to add your next OB checkup or ultrasound scan so both Maa and Pita stay prepared."
+                            title = ext.visitsEmptyTitle,
+                            subtitle = ext.visitsEmptySubtitle
                         )
                     }
                 } else {
@@ -496,6 +499,7 @@ private fun DailyReminderCard(
     onPreviewSound: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val done = reminder.completedToday()
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -534,7 +538,7 @@ private fun DailyReminderCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${reminder.timeLabel} • ${reminder.parsedCategory().label}",
+                        text = "${reminder.timeLabel} • ${reminder.parsedCategory().localizedLabel(ext)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -548,7 +552,7 @@ private fun DailyReminderCard(
                         .clickable(onClick = onPreviewSound)
                 ) {
                     Text(
-                        text = "Cue: ${reminder.parsedSoundCue().label}",
+                        text = "${ext.cuePrefix} ${reminder.parsedSoundCue().localizedLabel(ext)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
@@ -622,7 +626,7 @@ private fun DoctorAppointmentCard(
                             textDecoration = if (appointment.completed) TextDecoration.LineThrough else TextDecoration.None
                         )
                         Text(
-                            text = "${appointment.dateText} at ${appointment.timeText}",
+                            text = "${appointment.dateText} • ${appointment.timeText}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -681,6 +685,7 @@ private fun AddReminderDialog(
     onSave: (String, Int, Int, ReminderCategory, CalmSoundCue) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     var title by remember { mutableStateOf("") }
     var hour by remember { mutableIntStateOf(9) }
     var minute by remember { mutableIntStateOf(0) }
@@ -689,21 +694,21 @@ private fun AddReminderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Daily Calm Routine", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(ext.routinesNewTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(80) },
-                    label = { Text("What should we remind gently?") },
-                    placeholder = { Text("e.g., Warm saffron milk & iron tablet") },
+                    label = { Text(ext.routinesNameLabel) },
+                    placeholder = { Text(ext.routinesPlaceholder) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("reminder_title_input")
                 )
-                Text("Reminder Time", style = MaterialTheme.typography.labelMedium)
+                Text(ext.reminderTime, style = MaterialTheme.typography.labelMedium)
                 ReminderTimeField(
                     hour = hour,
                     minute = minute,
@@ -713,23 +718,23 @@ private fun AddReminderDialog(
                     },
                     modifier = Modifier.testTag("reminder_time_button")
                 )
-                Text("Category", style = MaterialTheme.typography.labelMedium)
+                Text(ext.categoryLabel, style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(ReminderCategory.NUTRITION, ReminderCategory.VITAMIN, ReminderCategory.REST).forEach { cat ->
                         FilterChip(
                             selected = category == cat,
                             onClick = { category = cat },
-                            label = { Text(cat.label) }
+                            label = { Text(cat.localizedLabel(ext)) }
                         )
                     }
                 }
-                Text("Calming Sound Cue", style = MaterialTheme.typography.labelMedium)
+                Text(ext.soundCueLabel, style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(CalmSoundCue.CHIMES, CalmSoundCue.RAIN, CalmSoundCue.RIVER).forEach { sound ->
                         FilterChip(
                             selected = cue == sound,
                             onClick = { cue = sound },
-                            label = { Text(sound.label.substringBefore(" ")) }
+                            label = { Text(sound.localizedLabel(ext)) }
                         )
                     }
                 }
@@ -741,10 +746,10 @@ private fun AddReminderDialog(
                 enabled = title.isNotBlank(),
                 modifier = Modifier.testTag("save_reminder_button")
             ) {
-                Text("Save Routine")
+                Text(ext.routinesSave)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(ext.cancel) } }
     )
 }
 
@@ -753,6 +758,7 @@ private fun AddAppointmentDialog(
     onSave: (String, String, String, String, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     var title by remember { mutableStateOf("") }
     var doctor by remember { mutableStateOf("") }
     var clinic by remember { mutableStateOf("") }
@@ -762,14 +768,14 @@ private fun AddAppointmentDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Doctor Appointment", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(ext.visitsAddTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(100) },
-                    label = { Text("Visit Title *") },
-                    placeholder = { Text("e.g., 20-Week Anomaly Scan") },
+                    label = { Text(ext.visitsTitleLabel) },
+                    placeholder = { Text(ext.visitsPlaceholder) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -779,7 +785,7 @@ private fun AddAppointmentDialog(
                 OutlinedTextField(
                     value = doctor,
                     onValueChange = { doctor = it.take(80) },
-                    label = { Text("Doctor / OB-GYN Name") },
+                    label = { Text(ext.visitsDoctorLabel) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -787,7 +793,7 @@ private fun AddAppointmentDialog(
                 OutlinedTextField(
                     value = clinic,
                     onValueChange = { clinic = it.take(120) },
-                    label = { Text("Clinic / Hospital") },
+                    label = { Text(ext.visitsClinicLabel) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -796,7 +802,7 @@ private fun AddAppointmentDialog(
                     OutlinedTextField(
                         value = dateText,
                         onValueChange = { dateText = it.take(30) },
-                        label = { Text("Date *") },
+                        label = { Text(ext.visitsDateLabel) },
                         placeholder = { Text("24 Dec") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -805,7 +811,7 @@ private fun AddAppointmentDialog(
                     OutlinedTextField(
                         value = timeText,
                         onValueChange = { timeText = it.take(20) },
-                        label = { Text("Time") },
+                        label = { Text(ext.visitsTimeLabel) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
@@ -814,7 +820,7 @@ private fun AddAppointmentDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it.take(500) },
-                    label = { Text("Questions for Doctor") },
+                    label = { Text(ext.visitsNotesLabel) },
                     minLines = 2,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -831,9 +837,9 @@ private fun AddAppointmentDialog(
                 enabled = title.isNotBlank(),
                 modifier = Modifier.testTag("save_appointment_button")
             ) {
-                Text("Save Visit")
+                Text(ext.visitsSave)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(ext.cancel) } }
     )
 }

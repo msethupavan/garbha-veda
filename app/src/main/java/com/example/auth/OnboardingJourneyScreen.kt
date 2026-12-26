@@ -53,6 +53,10 @@ import com.example.data.model.GarbhaContentCatalog
 import com.example.data.model.ParentRole
 import com.example.data.model.dueDateEpochDayFromPregnancyAge
 import com.example.data.model.formatEpochDay
+import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
+import com.example.i18n.localizedTitle
 import kotlin.math.roundToInt
 
 @Composable
@@ -63,6 +67,8 @@ fun OnboardingJourneyScreen(
     onJoinJourney: (inviteCode: String, displayName: String, role: ParentRole) -> Unit,
     onSignOut: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     var displayName by remember { mutableStateOf(defaultDisplayName.ifBlank { "" }) }
     var selectedRole by remember { mutableStateOf(ParentRole.MOTHER) }
     var joinMode by remember { mutableStateOf(false) }
@@ -110,12 +116,12 @@ fun OnboardingJourneyScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Begin Your Journey",
+                        text = ext.beginJourney,
                         style = MaterialTheme.typography.displaySmall,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Create a new sanctuary or link directly with your spouse.",
+                        text = ext.beginJourneySubtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -142,7 +148,7 @@ fun OnboardingJourneyScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        text = "Who is joining today?",
+                        text = ext.whoIsJoining,
                         style = MaterialTheme.typography.titleMedium
                     )
                     Row(
@@ -153,7 +159,7 @@ fun OnboardingJourneyScreen(
                             FilterChip(
                                 selected = selectedRole == role,
                                 onClick = { selectedRole = role },
-                                label = { Text("${role.label} (${role.sanskritTitle})") },
+                                label = { Text("${role.localizedLabel(ext)} (${role.localizedTitle(ext)})") },
                                 leadingIcon = if (selectedRole == role) {
                                     { Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                 } else null,
@@ -167,7 +173,7 @@ fun OnboardingJourneyScreen(
                     OutlinedTextField(
                         value = displayName,
                         onValueChange = { displayName = it.take(50) },
-                        label = { Text("Your Name") },
+                        label = { Text(ext.yourNameLabel) },
                         placeholder = { Text(if (selectedRole == ParentRole.MOTHER) "e.g., Ananya" else "e.g., Rohan") },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
@@ -186,7 +192,7 @@ fun OnboardingJourneyScreen(
                 FilterChip(
                     selected = !joinMode,
                     onClick = { joinMode = false },
-                    label = { Text("Start New Journey") },
+                    label = { Text(ext.startNewJourney) },
                     leadingIcon = { Icon(Icons.Filled.AddCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     modifier = Modifier
                         .weight(1f)
@@ -195,7 +201,7 @@ fun OnboardingJourneyScreen(
                 FilterChip(
                     selected = joinMode,
                     onClick = { joinMode = true },
-                    label = { Text("Connect Partner") },
+                    label = { Text(ext.connectPartner) },
                     leadingIcon = { Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     modifier = Modifier
                         .weight(1f)
@@ -214,13 +220,13 @@ fun OnboardingJourneyScreen(
                 ) {
                     if (!joinMode) {
                         Text(
-                            text = "Baby's Age (Pregnancy Age)",
+                            text = strings.babyAgeLabel,
                             style = MaterialTheme.typography.titleMedium
                         )
                         OutlinedTextField(
                             value = babyNickname,
                             onValueChange = { babyNickname = it.take(40) },
-                            label = { Text("Baby's Loving Nickname") },
+                            label = { Text(strings.babyNicknameLabel) },
                             placeholder = { Text("Little Lotus, Ladoo, Sunshine...") },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
@@ -236,7 +242,7 @@ fun OnboardingJourneyScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "How far along?",
+                                    text = ext.howFarAlong,
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Row(
@@ -253,7 +259,7 @@ fun OnboardingJourneyScreen(
                                         Icon(Icons.Filled.Remove, contentDescription = "Decrease pregnancy week")
                                     }
                                     Text(
-                                        text = "Week $pregnancyWeeks${if (pregnancyDays > 0) " + ${pregnancyDays}d" else ""}",
+                                        text = "${strings.weekPrefix} $pregnancyWeeks${if (pregnancyDays > 0) " + ${pregnancyDays}${ext.dayShort}" else ""}",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
@@ -277,7 +283,7 @@ fun OnboardingJourneyScreen(
                                 modifier = Modifier.testTag("week_slider")
                             )
                             Text(
-                                text = "Extra Days",
+                                text = ext.extraDays,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -291,7 +297,7 @@ fun OnboardingJourneyScreen(
                                     FilterChip(
                                         selected = pregnancyDays == day,
                                         onClick = { pregnancyDays = day },
-                                        label = { Text("+${day}d") },
+                                        label = { Text("+${day}${ext.dayShort}") },
                                         modifier = Modifier.testTag("onboarding_day_$day")
                                     )
                                 }
@@ -306,17 +312,17 @@ fun OnboardingJourneyScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "Week $pregnancyWeeks, Day $pregnancyDays • Trimester $previewTrimester",
+                                        text = "${strings.weekPrefix} $pregnancyWeeks, +${pregnancyDays}${ext.dayShort} • ${strings.trimesterPrefix} $previewTrimester",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
-                                        text = "Baby size: ${previewGrowth.sizeMetaphor} (${previewGrowth.lengthCm})",
+                                        text = "${ext.babySizePrefix}: ${previewGrowth.sizeMetaphor} (${previewGrowth.lengthCm})",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Text(
-                                        text = "Estimated Due Date: ${formatEpochDay(computedDueEpochDay)}",
+                                        text = "${ext.estDueDatePrefix}: ${formatEpochDay(computedDueEpochDay)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -349,23 +355,23 @@ fun OnboardingJourneyScreen(
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Create Shared Sanctuary", style = MaterialTheme.typography.titleMedium)
+                                Text(ext.createSharedSanctuary, style = MaterialTheme.typography.titleMedium)
                             }
                         }
                     } else {
                         Text(
-                            text = "Connect With Your Spouse",
+                            text = ext.connectSpouseTitle,
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Ask your partner to open Garbha Veda and share the 6-character Partner Code shown on their Journey screen.",
+                            text = ext.connectSpouseDesc,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedTextField(
                             value = inviteCode,
                             onValueChange = { inviteCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(8) },
-                            label = { Text("6-Character Partner Code") },
+                            label = { Text(ext.partnerCodeInputLabel) },
                             placeholder = { Text("e.g., VEDA84") },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
@@ -395,7 +401,7 @@ fun OnboardingJourneyScreen(
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Connect Together", style = MaterialTheme.typography.titleMedium)
+                                Text(ext.connectTogether, style = MaterialTheme.typography.titleMedium)
                             }
                         }
                     }

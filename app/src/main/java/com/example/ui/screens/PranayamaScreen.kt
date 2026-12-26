@@ -94,6 +94,8 @@ import com.example.data.model.PranayamaPractice
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
 import com.example.ui.theme.CalmWaterTeal
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.LotusPink
@@ -129,6 +131,7 @@ fun PranayamaScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val currentWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyWeek() }
     val currentTrimester = remember(journey, currentWeek) { journey.trimester(currentWeek) }
     val recommendedPractice = remember(currentTrimester) {
@@ -318,7 +321,7 @@ fun PranayamaScreen(
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(
-                                text = "$todayCalmMins/$goalCalmMins min calm",
+                                text = "$todayCalmMins/$goalCalmMins ${ext.minShort}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -440,14 +443,14 @@ fun PranayamaScreen(
                             phaseMotion = currentPhase.motion,
                             phaseLabel = when (status) {
                                 PranayamaSessionStatus.READY -> strings.readyToBreathe
-                                PranayamaSessionStatus.PAUSED -> "Paused"
+                                PranayamaSessionStatus.PAUSED -> ext.pauseAudio
                                 PranayamaSessionStatus.COMPLETED -> strings.pranayamaComplete
                                 PranayamaSessionStatus.RUNNING -> localizedPhaseLabel(currentPhase, strings)
                             },
                             phaseCountdownText = when (status) {
                                 PranayamaSessionStatus.RUNNING, PranayamaSessionStatus.PAUSED -> "$phaseRemainingSec"
                                 PranayamaSessionStatus.COMPLETED -> "✓"
-                                PranayamaSessionStatus.READY -> "${selectedDurationMin}m"
+                                PranayamaSessionStatus.READY -> "$selectedDurationMin ${ext.minShort}"
                             },
                             cycleSubLabel = when (status) {
                                 PranayamaSessionStatus.READY -> "Tap Start when seated comfortably"
@@ -506,7 +509,7 @@ fun PranayamaScreen(
                                             resetSessionState()
                                         }
                                     },
-                                    label = { Text("$mins min") },
+                                    label = { Text("$mins ${ext.minShort}") },
                                     modifier = Modifier.testTag("pranayama_duration_$mins")
                                 )
                             }
@@ -542,10 +545,10 @@ fun PranayamaScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = when (status) {
-                                        PranayamaSessionStatus.RUNNING -> "Pause"
-                                        PranayamaSessionStatus.PAUSED -> "Resume"
-                                        PranayamaSessionStatus.COMPLETED -> "Practice Again"
-                                        PranayamaSessionStatus.READY -> "Begin Session"
+                                        PranayamaSessionStatus.RUNNING -> ext.pauseAudio
+                                        PranayamaSessionStatus.PAUSED -> ext.resumeAudio
+                                        PranayamaSessionStatus.COMPLETED -> ext.beginPractice
+                                        PranayamaSessionStatus.READY -> ext.beginPractice
                                     }
                                 )
                             }
@@ -566,7 +569,7 @@ fun PranayamaScreen(
                                         contentDescription = "Stop breathing session"
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Stop")
+                                    Text(ext.stopSession)
                                 }
                             }
                         }
@@ -630,7 +633,7 @@ fun PranayamaScreen(
 
                         SensoryToggleRow(
                             icon = Icons.Filled.VolumeUp,
-                            title = "Paired Ambient Sound (${selectedPractice.pairedSound.label})",
+                            title = "${ext.soundCueLabel}: ${selectedPractice.pairedSound.localizedLabel(ext)}",
                             subtitle = if (activeAmbientSound != null) "Playing gentle background soundscape" else "Soft offline nature backdrop during session",
                             checked = ambientDroneEnabled && profile.calmSoundEnabled,
                             onCheckedChange = { enabled ->
@@ -752,7 +755,7 @@ fun PranayamaScreen(
             sessionFraction = sessionFraction,
             currentPhase = currentPhase,
             phaseLabel = if (status == PranayamaSessionStatus.PAUSED) {
-                "Paused"
+                ext.pauseAudio
             } else {
                 localizedPhaseLabel(currentPhase, strings)
             },
@@ -1151,6 +1154,7 @@ private fun PranayamaCompletionCard(
     onPracticeAgain: () -> Unit,
     onResetReady: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     Card(
         shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(
@@ -1212,14 +1216,14 @@ private fun PranayamaCompletionCard(
                 ) {
                     Icon(Icons.Filled.Refresh, contentDescription = null)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Practice Again")
+                    Text(ext.beginPractice)
                 }
                 OutlinedButton(
                     onClick = onResetReady,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("Done")
+                    Text(ext.done)
                 }
             }
         }
@@ -1421,6 +1425,7 @@ private fun PranayamaDimCandlelightDialog(
     onTogglePauseResume: () -> Unit,
     onStopAndExit: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     Dialog(
         onDismissRequest = onStopAndExit,
         properties = DialogProperties(
@@ -1500,7 +1505,7 @@ private fun PranayamaDimCandlelightDialog(
                             contentDescription = null
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (status == PranayamaSessionStatus.RUNNING) "Pause" else "Resume")
+                        Text(if (status == PranayamaSessionStatus.RUNNING) ext.pauseAudio else ext.resumeAudio)
                     }
 
                     Button(
@@ -1517,7 +1522,7 @@ private fun PranayamaDimCandlelightDialog(
                     ) {
                         Icon(Icons.Filled.Stop, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Stop & Exit")
+                        Text(ext.endSession)
                     }
                 }
             }

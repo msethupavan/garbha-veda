@@ -88,6 +88,8 @@ import com.example.data.model.dateKeyDaysAgo
 import com.example.data.model.formatDateKeyReadable
 import com.example.data.model.todayDateKey
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.LotusPink
 import com.example.ui.theme.SageSecondary
@@ -122,6 +124,7 @@ fun KickCounterScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val todayKey = todayDateKey()
     val todayLog = remember(healthLogs, todayKey) { healthLogs.firstOrNull { it.dateKey == todayKey } }
     val todaySessions = remember(kickSessions, todayKey) { kickSessions.filter { it.dateKey == todayKey } }
@@ -282,7 +285,7 @@ fun KickCounterScreen(
                         )
                         if (!isGuestMode && journey.partnerConnected()) {
                             Text(
-                                text = "Synced live between Maa & Pita",
+                                text = ext.liveSyncActiveNote,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Medium
@@ -336,7 +339,7 @@ fun KickCounterScreen(
                                         text = if (isSessionActive) {
                                             formatDurationMmSs(elapsedSeconds)
                                         } else {
-                                            "Ready • 00:00"
+                                            ext.kickReady
                                         },
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold
@@ -366,7 +369,7 @@ fun KickCounterScreen(
                                         )
                                     }
                                     Text(
-                                        text = if (goalReached) "10-Kick Goal Reached" else "Goal: 10 kicks",
+                                        text = if (goalReached) ext.kickGoalReached else ext.kickGoalTarget,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = if (goalReached) SageSecondary else MaterialTheme.colorScheme.onSurface
                                     )
@@ -465,7 +468,7 @@ fun KickCounterScreen(
                                 )
                                 if (averageIntervalSec != null) {
                                     Text(
-                                        text = "Avg ${formatIntervalShort(averageIntervalSec)} apart",
+                                        text = String.format(ext.kickAvgApart, formatIntervalShort(averageIntervalSec)),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -518,7 +521,7 @@ fun KickCounterScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Undo Tap")
+                                Text(ext.kickUndoTap)
                             }
                             OutlinedButton(
                                 onClick = { resetSession() },
@@ -535,7 +538,7 @@ fun KickCounterScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Reset")
+                                Text(ext.reset)
                             }
                         }
 
@@ -546,7 +549,7 @@ fun KickCounterScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    text = "Movement Strength",
+                                    text = ext.kickMovementStrength,
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -561,7 +564,7 @@ fun KickCounterScreen(
                                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
                                                 selectedStrength = strength
                                             },
-                                            label = { Text(strength.label) },
+                                            label = { Text(strength.localizedLabel(ext)) },
                                             modifier = Modifier.testTag("kick_strength_${strength.name.lowercase()}")
                                         )
                                     }
@@ -570,7 +573,7 @@ fun KickCounterScreen(
                                 OutlinedTextField(
                                     value = sessionNote,
                                     onValueChange = { if (it.length <= 200) sessionNote = it },
-                                    label = { Text("Optional Note (e.g., After warm milk or rest)") },
+                                    label = { Text(ext.kickNoteLabel) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
@@ -622,7 +625,7 @@ fun KickCounterScreen(
                             modifier = Modifier.padding(top = 2.dp)
                         )
                         Text(
-                            text = "Daily Rhythm Guide: Pick a quiet time when baby is usually active (often after a meal). Rest comfortably on your left side and count 10 distinct movements within 2 hours. Every baby has a unique rhythm—reach out to your doctor or midwife if movements noticeably slow down or feel different.",
+                            text = ext.kickDailyGuide,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -657,12 +660,12 @@ fun KickCounterScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "7-Day Kick Rhythm",
+                                    text = ext.kickWeeklyRhythm,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Today: $dailyTotalKicks kicks • ${todaySessions.size} session(s) • 7d avg: $totalAvg",
+                                    text = "${ext.kickTodaySummary}: $dailyTotalKicks • ${todaySessions.size} • $totalAvg",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -671,7 +674,8 @@ fun KickCounterScreen(
 
                         KickWeeklyTrendChart(
                             days = last7Days,
-                            todayKey = todayKey
+                            todayKey = todayKey,
+                            todayLabel = ext.today
                         )
                     }
                 }
@@ -708,12 +712,12 @@ fun KickCounterScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "No kick sessions logged yet",
+                                text = ext.kickEmptyTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Tap the lotus pad above whenever ${journey.babyNickname} kicks, then tap Save Session to build your daily movement log.",
+                                text = ext.kickEmptySubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -739,7 +743,8 @@ fun KickCounterScreen(
 @Composable
 private fun KickWeeklyTrendChart(
     days: List<Triple<String, String, Int>>,
-    todayKey: String
+    todayKey: String,
+    todayLabel: String
 ) {
     val maxVal = max(12, days.maxOfOrNull { it.third } ?: 12)
     val goalColor = SageSecondary
@@ -806,7 +811,7 @@ private fun KickWeeklyTrendChart(
                         color = if (key == todayKey) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = if (key == todayKey) "Today" else label,
+                        text = if (key == todayKey) todayLabel else label,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (key == todayKey) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -821,6 +826,7 @@ private fun KickSessionHistoryCard(
     session: KickSession,
     onDelete: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     var expanded by remember { mutableStateOf(false) }
     val strength = session.parsedStrength()
 
@@ -899,7 +905,7 @@ private fun KickSessionHistoryCard(
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
                 ) {
                     Text(
-                        text = strength.label,
+                        text = strength.localizedLabel(ext),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -911,7 +917,7 @@ private fun KickSessionHistoryCard(
                         color = SageSecondary.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = "10-Kick Goal",
+                            text = ext.kickGoalBadge,
                             style = MaterialTheme.typography.labelSmall,
                             color = SageSecondary,
                             fontWeight = FontWeight.SemiBold,
@@ -921,7 +927,7 @@ private fun KickSessionHistoryCard(
                 }
                 if (session.recordedByName.isNotBlank()) {
                     Text(
-                        text = "by ${session.recordedByName}",
+                        text = "${ext.byPrefix} ${session.recordedByName}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -949,7 +955,7 @@ private fun KickSessionHistoryCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (expanded) "Hide Kick Timestamps" else "View ${session.kickTimestampsMillis.size} Kick Timestamps",
+                        text = if (expanded) ext.kickHideTimestamps else String.format(ext.kickViewTimestamps, session.kickTimestampsMillis.size),
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -970,7 +976,7 @@ private fun KickSessionHistoryCard(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Kick #${idx + 1}",
+                                    text = "${ext.kickWord} #${idx + 1}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )

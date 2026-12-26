@@ -83,6 +83,8 @@ import com.example.data.model.GarbhaMantra
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.NightTempleBg
 import com.example.wellness.CalmSoundEngine
@@ -102,6 +104,7 @@ fun MantrasAudioScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
 
     var selectedMantra by remember { mutableStateOf(GarbhaContentCatalog.mantras.first()) }
     var repeatTarget by remember { mutableIntStateOf(3) } // 0 = continuous loop
@@ -229,7 +232,7 @@ fun MantrasAudioScreen(
                                             text = when (playbackState.status) {
                                                 MantraPlayerStatus.LOADING -> "Loading Vedic Audio..."
                                                 MantraPlayerStatus.PLAYING -> strings.chantingNow
-                                                MantraPlayerStatus.PAUSED -> "Recitation Paused"
+                                                MantraPlayerStatus.PAUSED -> ext.pauseAudio
                                                 else -> "${strings.garbhaMantras} • Authentic Audio"
                                             },
                                             style = MaterialTheme.typography.labelMedium,
@@ -275,7 +278,7 @@ fun MantrasAudioScreen(
                                     ) {
                                         Icon(
                                             imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                            contentDescription = if (isPlaying) "Pause recitation" else "Resume recitation"
+                                            contentDescription = if (isPlaying) ext.pauseAudio else ext.resumeAudio
                                         )
                                     }
                                     FilledTonalIconButton(
@@ -289,7 +292,7 @@ fun MantrasAudioScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Stop,
-                                            contentDescription = "Stop recitation"
+                                            contentDescription = ext.stopAudio
                                         )
                                     }
                                 } else {
@@ -311,7 +314,7 @@ fun MantrasAudioScreen(
                                     ) {
                                         Icon(
                                             imageVector = if (isLoading) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                            contentDescription = if (isLoading) "Cancel loading" else "Play authentic recitation"
+                                            contentDescription = if (isLoading) ext.cancel else ext.playAudio
                                         )
                                     }
                                 }
@@ -473,7 +476,7 @@ fun MantrasAudioScreen(
                                             soundEngine.startAmbient(cue, profile.calmSoundEnabled)
                                         }
                                     },
-                                    label = { Text(cue.label) },
+                                    label = { Text(cue.localizedLabel(ext)) },
                                     modifier = Modifier.testTag("ambient_audio_chip_${cue.name.lowercase()}")
                                 )
                             }
@@ -565,6 +568,7 @@ private fun MantraCard(
     onTogglePlay: () -> Unit,
     onStop: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val isActive = isPlaying || isPaused || isLoading
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -609,7 +613,7 @@ private fun MantraCard(
                     } else {
                         Icon(
                             imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause ${mantra.title}" else "Play ${mantra.title}"
+                            contentDescription = if (isPlaying) "${ext.pauseAudio} ${mantra.title}" else "${ext.playAudio} ${mantra.title}"
                         )
                     }
                 }
@@ -670,7 +674,7 @@ private fun MantraCard(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Stop,
-                            contentDescription = "Stop ${mantra.title}",
+                            contentDescription = "${ext.stopAudio} ${mantra.title}",
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -741,6 +745,7 @@ private fun EyesClosedMantraDialog(
     onStopAndDismiss: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val isPlaying = status == MantraPlayerStatus.PLAYING
     val isLoading = status == MantraPlayerStatus.LOADING
     val infiniteTransition = rememberInfiniteTransition(label = "mantra_glow")
@@ -880,7 +885,7 @@ private fun EyesClosedMantraDialog(
                     ) {
                         Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isPlaying) "Pause" else "Play Chant")
+                        Text(if (isPlaying) ext.pauseAudio else ext.playAudio)
                     }
                     OutlinedButton(
                         onClick = onStopAndDismiss,
@@ -891,7 +896,7 @@ private fun EyesClosedMantraDialog(
                     ) {
                         Icon(Icons.Filled.Stop, contentDescription = null, tint = Color(0xFFF3DEC7))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Stop & Exit", color = Color(0xFFF3DEC7))
+                        Text(ext.endSession, color = Color(0xFFF3DEC7))
                     }
                 }
             }

@@ -98,6 +98,8 @@ import com.example.data.model.PrenatalTablet
 import com.example.data.model.UserProfile
 import com.example.data.model.formatEpochDay
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
 import com.example.ui.theme.CalmWaterTeal
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.LotusPink
@@ -138,6 +140,7 @@ fun JourneyHomeScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val actualWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyWeek() }
     val actualDaysIntoWeek = remember(journey.dueDateEpochDay) { journey.currentPregnancyDaysIntoWeek() }
     var inspectedWeek by remember(actualWeek) { mutableIntStateOf(actualWeek) }
@@ -247,17 +250,17 @@ fun JourneyHomeScreen(
                                 )
                             }
                             Text(
-                                text = "Daily $dailyDone/$dailyTotal • Joint $jointDone/${partnerTasks.size} • Milestones $msDone/${milestones.size}",
+                                text = "${ext.dailyCountPrefix} $dailyDone/$dailyTotal • ${ext.jointCountPrefix} $jointDone/${partnerTasks.size} • ${ext.milestonesCountPrefix} $msDone/${milestones.size}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                             )
                             Text(
                                 text = if (isPairedLive) {
-                                    "Live sync active for Maa & Pita"
+                                    ext.liveSyncActiveNote
                                 } else if (isGuestMode) {
-                                    "Tap to view joint board • Sign in for live partner sync"
+                                    ext.guestSyncNote
                                 } else {
-                                    "Tap to check off together & share code ${journey.inviteCode}"
+                                    "${ext.pairPartnerNote} (${journey.inviteCode})"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.secondary,
@@ -472,10 +475,10 @@ fun JourneyHomeScreen(
                             Text(strings.dailyTablets, style = MaterialTheme.typography.titleSmall)
                             Text(
                                 text = when {
-                                    tablets.isEmpty() -> "Tap to note timings"
-                                    allTabletsTaken -> "All ${tablets.size} taken today"
-                                    nextTablet != null -> "$tabletsTakenCount/${tablets.size} • Next ${nextTablet.timeLabel}"
-                                    else -> "$tabletsTakenCount/${tablets.size} taken today"
+                                    tablets.isEmpty() -> ext.tabletsEmptyTitle
+                                    allTabletsTaken -> "${ext.tabletsAllDone} (${tablets.size})"
+                                    nextTablet != null -> "$tabletsTakenCount/${tablets.size} • ${ext.tabletsNextPrefix} ${nextTablet.timeLabel}"
+                                    else -> "$tabletsTakenCount/${tablets.size} ${ext.tabletsTakenToday}"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -505,9 +508,9 @@ fun JourneyHomeScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(strings.restAndVitals, style = MaterialTheme.typography.titleSmall)
-                            val bpText = todayLog?.bloodPressure?.let { " • BP $it" } ?: ""
+                            val bpText = todayLog?.bloodPressure?.let { " • ${ext.historyBloodPressure} $it" } ?: ""
                             Text(
-                                text = "${sleepHours}h sleep$bpText",
+                                text = "${sleepHours}${ext.hrsShort} ${ext.historySleep}$bpText",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -558,7 +561,7 @@ fun JourneyHomeScreen(
                                 color = MaterialTheme.colorScheme.onTertiaryContainer
                             )
                             Text(
-                                text = "$screenFreeMins / $screenFreeGoal min calm rest today • Tap for nature sounds",
+                                text = "$screenFreeMins / $screenFreeGoal ${ext.minShort} • ${ext.calmSanctuarySub}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
                             )
@@ -794,7 +797,7 @@ fun JourneyHomeScreen(
                                         haptics.softBlossomTap(profile.warmHapticsEnabled)
                                         onSelectMood(option)
                                     },
-                                    label = { Text(option.label) },
+                                    label = { Text(option.localizedLabel(ext)) },
                                     modifier = Modifier.testTag("mood_chip_${option.name.lowercase()}")
                                 )
                             }
@@ -872,15 +875,16 @@ private fun HeroJourneyCard(
     onPartnerClick: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val trimester = journey.trimester(actualWeek)
     val daysLeft = journey.daysUntilDue()
     val partnerSummary = when {
-        isGuestMode -> "Guest Mode • Link Partner"
-        journey.partnerConnected() -> "${journey.motherName.ifBlank { "Maa" }} & ${journey.fatherName.ifBlank { "Pita" }} Synced"
-        else -> "Invite Partner • ${journey.inviteCode}"
+        isGuestMode -> ext.connectPartner
+        journey.partnerConnected() -> "${journey.motherName.ifBlank { ext.roleMaa }} & ${journey.fatherName.ifBlank { ext.rolePita }}"
+        else -> "${ext.connectPartner} • ${journey.inviteCode}"
     }
     val ageTitle = if (actualDaysIntoWeek > 0) {
-        "${strings.weekPrefix} $actualWeek, Day $actualDaysIntoWeek"
+        "${strings.weekPrefix} $actualWeek, ${ext.dayShort} $actualDaysIntoWeek"
     } else {
         "${strings.weekPrefix} $actualWeek • ${strings.trimesterPrefix} $trimester"
     }
@@ -1024,6 +1028,8 @@ private fun WeekGrowthShowcaseCard(
     babyNickname: String,
     onWeekChange: (Int) -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val progressFraction = (inspectedWeek / 40f).coerceIn(0.08f, 1f)
     val primaryColor = MaterialTheme.colorScheme.primary
     val tertiaryColor = MaterialTheme.colorScheme.tertiary
@@ -1052,7 +1058,7 @@ private fun WeekGrowthShowcaseCard(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = if (inspectedWeek == actualWeek) "Week $inspectedWeek (Current)" else "Previewing Week $inspectedWeek",
+                        text = if (inspectedWeek == actualWeek) "${strings.weekPrefix} $inspectedWeek (${ext.today})" else "${strings.weekPrefix} $inspectedWeek",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -1147,7 +1153,7 @@ private fun WeekGrowthShowcaseCard(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MetricPill("Length", growth.lengthCm)
-                        MetricPill("Weight", growth.weightGrams)
+                        MetricPill(ext.historyWeight, growth.weightGrams)
                     }
                 }
             }
@@ -1244,9 +1250,10 @@ private fun PartnerConnectionDialog(
     onSignInToSync: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isGuestMode) "Connect Husband & Wife" else "Husband & Wife Shared Link", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(ext.connectPartner, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (isGuestMode) {
@@ -1289,7 +1296,7 @@ private fun PartnerConnectionDialog(
                             ) {
                                 Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Copy")
+                                Text(ext.copyCode)
                             }
                         }
                     }
@@ -1300,7 +1307,7 @@ private fun PartnerConnectionDialog(
             if (isGuestMode) {
                 Button(onClick = onSignInToSync) { Text("Sign in with Google") }
             } else {
-                TextButton(onClick = onDismiss) { Text("Done") }
+                TextButton(onClick = onDismiss) { Text(ext.done) }
             }
         },
         dismissButton = if (isGuestMode) {
@@ -1314,6 +1321,7 @@ private fun SendBlessingDialog(
     onSend: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     var message by remember { mutableStateOf("") }
     val presets = listOf(
         "Sending a warm hug — rest your eyes and sip some water, love!",
@@ -1322,7 +1330,7 @@ private fun SendBlessingDialog(
     )
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Send a Warm Blessing", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(ext.blessingDialogTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 presets.forEach { preset ->
@@ -1352,11 +1360,11 @@ private fun SendBlessingDialog(
                 enabled = message.isNotBlank(),
                 modifier = Modifier.testTag("confirm_send_blessing_button")
             ) {
-                Text("Send Warmth")
+                Text(ext.sendBlessing)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(ext.cancel) }
         }
     )
 }
@@ -1369,19 +1377,20 @@ private fun EditVitalsDialog(
     onSave: (Double, Double?, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     var sleepText by remember { mutableStateOf(initialSleep.toString()) }
     var weightText by remember { mutableStateOf(initialWeight?.toString() ?: "") }
     var bpText by remember { mutableStateOf(initialBp) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Daily Rest & Vitals", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(ext.vitalsDialogTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = sleepText,
                     onValueChange = { sleepText = it.take(5) },
-                    label = { Text("Sleep & Rest Hours") },
+                    label = { Text("${ext.historySleep} (${ext.hrsShort})") },
                     leadingIcon = { Icon(Icons.Filled.Bedtime, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -1391,7 +1400,7 @@ private fun EditVitalsDialog(
                 OutlinedTextField(
                     value = weightText,
                     onValueChange = { weightText = it.take(6) },
-                    label = { Text("Weight (kg, optional)") },
+                    label = { Text("${ext.historyWeight} (kg, ${ext.optional})") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -1400,7 +1409,7 @@ private fun EditVitalsDialog(
                 OutlinedTextField(
                     value = bpText,
                     onValueChange = { bpText = it.take(20) },
-                    label = { Text("Blood Pressure (e.g. 118/76)") },
+                    label = { Text("${ext.historyBloodPressure} (118/76)") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -1415,11 +1424,11 @@ private fun EditVitalsDialog(
                     onSave(sleep, weight, bpText.trim().takeIf { it.isNotEmpty() })
                 }
             ) {
-                Text("Save Vitals")
+                Text(ext.done)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(ext.cancel) }
         }
     )
 }

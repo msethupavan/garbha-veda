@@ -56,6 +56,9 @@ import com.example.data.model.PrenatalTablet
 import com.example.data.model.UserProfile
 import com.example.data.model.dateKeyDaysAgo
 import com.example.data.model.formatDateKeyReadable
+import com.example.i18n.ExtendedStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
 import com.example.ui.theme.CalmWaterTeal
 import com.example.ui.theme.LotusPink
 import com.example.wellness.WarmHapticEngine
@@ -63,10 +66,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class HistoryFilter(val label: String) {
-    ALL("All Days"),
-    TABLETS("Tablets Log"),
-    HEALTH("Health & Vitals")
+private enum class HistoryFilter {
+    ALL,
+    TABLETS,
+    HEALTH;
+
+    fun localizedLabel(ext: ExtendedStrings): String = when (this) {
+        ALL -> ext.historyAllDays
+        TABLETS -> ext.historyTabletsLog
+        HEALTH -> ext.historyHealthVitals
+    }
 }
 
 @Composable
@@ -78,6 +87,7 @@ fun HistoryScreen(
     isGuestMode: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExtendedStrings.current
     var filter by remember { mutableStateOf(HistoryFilter.ALL) }
     val sortedLogs = remember(healthLogs) { healthLogs.sortedByDescending { it.dateKey } }
     val last7Days = remember(sortedLogs) {
@@ -122,7 +132,7 @@ fun HistoryScreen(
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
                                 filter = option
                             },
-                            label = { Text(option.label) },
+                            label = { Text(option.localizedLabel(ext)) },
                             modifier = Modifier.testTag("history_filter_${option.name.lowercase()}")
                         )
                     }
@@ -157,9 +167,9 @@ fun HistoryScreen(
                                     modifier = Modifier.size(28.dp)
                                 )
                             }
-                            Text("Your Daily History Starts Today", style = MaterialTheme.typography.titleLarge)
+                            Text(ext.historyEmptyTitle, style = MaterialTheme.typography.titleLarge)
                             Text(
-                                text = "As you log tablets taken, water, baby kicks, sleep, or vitals, each day is saved automatically so nothing disappears after midnight.",
+                                text = ext.historyEmptySubtitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -186,6 +196,7 @@ private fun HistoryOverviewCard(
     scheduledTabletCount: Int,
     isGuestMode: Boolean
 ) {
+    val ext = LocalExtendedStrings.current
     val recent7Logs = remember(last7Days) { last7Days.mapNotNull { it.second } }
     val avgWater = if (recent7Logs.isEmpty()) 0.0 else recent7Logs.map { it.waterGlasses }.average()
     val totalKicks = recent7Logs.sumOf { it.kickCount }
@@ -258,7 +269,7 @@ private fun HistoryOverviewCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Last 7 Days Check-In",
+                            text = ext.history7DaySummary,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -314,23 +325,23 @@ private fun HistoryOverviewCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SummaryStatPill(
-                        label = "Doses",
+                        label = ext.historyTabletDoses,
                         value = "$totalTabletDoses",
                         modifier = Modifier.weight(1f)
                     )
                     SummaryStatPill(
-                        label = "Avg Water",
+                        label = ext.historyAvgWater,
                         value = String.format(Locale.US, "%.1f", avgWater),
                         modifier = Modifier.weight(1f)
                     )
                     SummaryStatPill(
-                        label = "Kicks",
+                        label = ext.historyTotalKicks,
                         value = "$totalKicks",
                         modifier = Modifier.weight(1f)
                     )
                     SummaryStatPill(
-                        label = "Calm",
-                        value = "${totalCalmMins}m",
+                        label = ext.historyCalmMins,
+                        value = "${totalCalmMins}${ext.minShort}",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -376,6 +387,7 @@ private fun DailyHistoryCard(
     scheduledTabletCount: Int,
     filter: HistoryFilter
 ) {
+    val ext = LocalExtendedStrings.current
     val mood = log.parsedMood()
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -407,7 +419,7 @@ private fun DailyHistoryCard(
                     shape = RoundedCornerShape(50)
                 ) {
                     Text(
-                        text = mood.label,
+                        text = mood.localizedLabel(ext),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -424,35 +436,35 @@ private fun DailyHistoryCard(
                 ) {
                     MetricChip(
                         icon = Icons.Filled.WaterDrop,
-                        text = "${log.waterGlasses} glasses",
+                        text = "${log.waterGlasses} ${ext.historyAvgWater}",
                         tint = CalmWaterTeal
                     )
                     MetricChip(
                         icon = Icons.Filled.Favorite,
-                        text = "${log.kickCount} kicks",
+                        text = "${log.kickCount} ${ext.historyTotalKicks}",
                         tint = LotusPink
                     )
                     MetricChip(
                         icon = Icons.Filled.Bedtime,
-                        text = "${log.sleepHours}h sleep",
+                        text = "${log.sleepHours}${ext.hrsShort} ${ext.historySleep}",
                         tint = MaterialTheme.colorScheme.primary
                     )
                     MetricChip(
                         icon = Icons.Filled.SelfImprovement,
-                        text = "${log.screenFreeMinutes}m calm",
+                        text = "${log.screenFreeMinutes}${ext.minShort} ${ext.historyCalmMins}",
                         tint = MaterialTheme.colorScheme.tertiary
                     )
                     log.weightKg?.let { kg ->
                         MetricChip(
                             icon = Icons.Filled.MonitorHeart,
-                            text = String.format(Locale.US, "%.1f kg", kg),
+                            text = "${ext.historyWeight}: ${String.format(Locale.US, "%.1f", kg)} kg",
                             tint = MaterialTheme.colorScheme.secondary
                         )
                     }
                     log.bloodPressure?.takeIf { it.isNotBlank() }?.let { bp ->
                         MetricChip(
                             icon = Icons.Filled.MonitorHeart,
-                            text = "BP $bp",
+                            text = "${ext.historyBloodPressure}: $bp",
                             tint = MaterialTheme.colorScheme.secondary
                         )
                     }
@@ -472,9 +484,9 @@ private fun DailyHistoryCard(
                     ) {
                         val takenCount = log.takenTabletNames.size
                         val headerText = if (scheduledTabletCount > 0) {
-                            "Tablets Taken ($takenCount of $scheduledTabletCount)"
+                            "${ext.historyTabletsTaken} ($takenCount/$scheduledTabletCount)"
                         } else {
-                            "Tablets Taken ($takenCount)"
+                            "${ext.historyTabletsTaken} ($takenCount)"
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -549,7 +561,7 @@ private fun DailyHistoryCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Completed Routines (${log.completedRoutineTitles.size})",
+                            text = "${ext.historyRoutinesDone} (${log.completedRoutineTitles.size})",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

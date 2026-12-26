@@ -77,6 +77,7 @@ import com.example.data.model.formatEpochDay
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
 import kotlin.math.roundToInt
 
 @Composable
@@ -87,6 +88,7 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val currentLanguage = LocalAppLanguage.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -292,7 +294,7 @@ fun AuthScreen(
                             strokeWidth = 2.5.dp
                         )
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text("Signing in...", style = MaterialTheme.typography.labelLarge)
+                        Text(ext.signingIn, style = MaterialTheme.typography.labelLarge)
                     } else {
                         Text(
                             text = strings.signInWithGoogle,
@@ -368,6 +370,8 @@ private fun GuestBabyAgeDialog(
     onConfirm: (babyNickname: String, dueDateEpochDay: Long) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     var babyNickname by remember { mutableStateOf(initialNickname) }
     var weeks by remember { mutableIntStateOf(initialWeeks) }
     var extraDays by remember { mutableIntStateOf(initialExtraDays) }
@@ -379,7 +383,7 @@ private fun GuestBabyAgeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Set Baby's Current Age", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(ext.setBabyAgeTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -388,7 +392,7 @@ private fun GuestBabyAgeDialog(
                 OutlinedTextField(
                     value = babyNickname,
                     onValueChange = { babyNickname = it.take(40) },
-                    label = { Text("Baby's Nickname") },
+                    label = { Text(strings.babyNicknameLabel) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -401,7 +405,7 @@ private fun GuestBabyAgeDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Pregnancy Age", style = MaterialTheme.typography.titleSmall)
+                    Text(strings.babyAgeLabel, style = MaterialTheme.typography.titleSmall)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -414,7 +418,7 @@ private fun GuestBabyAgeDialog(
                             Icon(Icons.Filled.Remove, contentDescription = "Decrease week")
                         }
                         Text(
-                            text = "Wk $weeks${if (extraDays > 0) " + ${extraDays}d" else ""}",
+                            text = "${ext.wkShort} $weeks${if (extraDays > 0) " + ${extraDays}${ext.dayShort}" else ""}",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
@@ -447,7 +451,7 @@ private fun GuestBabyAgeDialog(
                         FilterChip(
                             selected = extraDays == day,
                             onClick = { extraDays = day },
-                            label = { Text("+${day}d") }
+                            label = { Text("+${day}${ext.dayShort}") }
                         )
                     }
                 }
@@ -462,12 +466,12 @@ private fun GuestBabyAgeDialog(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = "Size of a ${growth.sizeMetaphor} (${growth.lengthCm})",
+                            text = "${ext.babySizePrefix}: ${growth.sizeMetaphor} (${growth.lengthCm})",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Est. Due Date: ${formatEpochDay(dueEpochDay)}",
+                            text = "${ext.estDueDatePrefix}: ${formatEpochDay(dueEpochDay)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -482,11 +486,11 @@ private fun GuestBabyAgeDialog(
                 },
                 modifier = Modifier.testTag("guest_confirm_age_button")
             ) {
-                Text("Start Sanctuary")
+                Text(ext.startSanctuary)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(ext.cancel) }
         }
     )
 }

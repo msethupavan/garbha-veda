@@ -58,6 +58,9 @@ import com.example.data.model.ParentRole
 import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.localizedLabel
+import com.example.i18n.localizedTitle
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
@@ -73,6 +76,7 @@ fun MilestonesScreen(
     onDeleteMilestone: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     var selectedFilter by remember { mutableStateOf<MilestoneCategory?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -97,7 +101,7 @@ fun MilestonesScreen(
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
-                        text = "Every flutter, ultrasound glow, and heartfelt letter from Maa & Pita to ${journey.babyNickname} is treasured together here.",
+                        text = ext.milestonesSubtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -114,7 +118,7 @@ fun MilestonesScreen(
                     FilterChip(
                         selected = selectedFilter == null,
                         onClick = { selectedFilter = null },
-                        label = { Text("All (${milestones.size})") }
+                        label = { Text("${ext.all} (${milestones.size})") }
                     )
                     MilestoneCategory.entries.forEach { cat ->
                         FilterChip(
@@ -123,7 +127,7 @@ fun MilestonesScreen(
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
                                 selectedFilter = if (selectedFilter == cat) null else cat
                             },
-                            label = { Text(cat.label) }
+                            label = { Text(cat.localizedLabel(ext)) }
                         )
                     }
                 }
@@ -158,7 +162,7 @@ fun MilestonesScreen(
                             }
                             Text(strings.beginMemoryBook, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "Write a ${strings.weekPrefix} ${journey.currentPregnancyWeek()} milestone note, first kick memory, or blessing letter to read together later.",
+                                text = ext.emptyMilestonesSubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -226,6 +230,7 @@ private fun MilestoneTimelineCard(
     onToggleDone: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     val isMother = note.parsedAuthorRole() == ParentRole.MOTHER
     Card(
         shape = RoundedCornerShape(24.dp),
@@ -268,7 +273,7 @@ private fun MilestoneTimelineCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = "Week ${note.pregnancyWeek}",
+                            text = "${ext.wkShort} ${note.pregnancyWeek}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
@@ -280,7 +285,7 @@ private fun MilestoneTimelineCard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = note.parsedCategory().label,
+                            text = note.parsedCategory().localizedLabel(ext),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -325,16 +330,16 @@ private fun MilestoneTimelineCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "Written by ${note.authorName} (${note.parsedAuthorRole().sanskritTitle})",
+                        text = "${ext.writtenByPrefix} ${note.authorName} (${note.parsedAuthorRole().localizedTitle(ext)})",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (note.completed) {
                     val celebLabel = if (note.completedByName.isNotBlank()) {
-                        val roleTitle = if (note.completedByRole.isNotBlank()) ParentRole.fromRaw(note.completedByRole).sanskritTitle else ""
-                        if (roleTitle.isNotBlank()) "Celebrated • $roleTitle" else "Celebrated"
-                    } else "Celebrated"
+                        val roleTitle = if (note.completedByRole.isNotBlank()) ParentRole.fromRaw(note.completedByRole).localizedTitle(ext) else ""
+                        if (roleTitle.isNotBlank()) "${ext.done} • $roleTitle" else ext.done
+                    } else ext.done
                     Surface(
                         color = MaterialTheme.colorScheme.secondary,
                         shape = RoundedCornerShape(50)
@@ -358,6 +363,7 @@ private fun AddMilestoneDialog(
     onSave: (String, String, Int, MilestoneCategory) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ext = LocalExtendedStrings.current
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
     var week by remember { mutableIntStateOf(defaultWeek) }
@@ -370,7 +376,7 @@ private fun AddMilestoneDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Milestone Memory", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(ext.newMilestoneTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -386,14 +392,14 @@ private fun AddMilestoneDialog(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(pTitle.substringBefore(" ") + " Idea", style = MaterialTheme.typography.labelSmall)
+                            Text(pTitle.substringBefore(" "), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(100) },
-                    label = { Text("Milestone Title *") },
+                    label = { Text(ext.milestoneTitleLabel) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -403,7 +409,7 @@ private fun AddMilestoneDialog(
                 OutlinedTextField(
                     value = content,
                     onValueChange = { content = it.take(1500) },
-                    label = { Text("Your Memory or Letter *") },
+                    label = { Text(ext.milestoneContentLabel) },
                     minLines = 3,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -415,10 +421,10 @@ private fun AddMilestoneDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Pregnancy Week: $week", style = MaterialTheme.typography.titleSmall)
+                    Text("${ext.pregnancyWeekLabel}: $week", style = MaterialTheme.typography.titleSmall)
                     Row {
-                        TextButton(onClick = { if (week > 4) week-- }) { Text("-1w") }
-                        TextButton(onClick = { if (week < 40) week++ }) { Text("+1w") }
+                        TextButton(onClick = { if (week > 4) week-- }) { Text("-1${ext.wkShort}") }
+                        TextButton(onClick = { if (week < 40) week++ }) { Text("+1${ext.wkShort}") }
                     }
                 }
                 Row(
@@ -431,7 +437,7 @@ private fun AddMilestoneDialog(
                         FilterChip(
                             selected = category == cat,
                             onClick = { category = cat },
-                            label = { Text(cat.label) }
+                            label = { Text(cat.localizedLabel(ext)) }
                         )
                     }
                 }
@@ -443,9 +449,9 @@ private fun AddMilestoneDialog(
                 enabled = title.isNotBlank() && content.isNotBlank(),
                 modifier = Modifier.testTag("save_milestone_button")
             ) {
-                Text("Treasure Memory")
+                Text(ext.treasureMemory)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(ext.cancel) } }
     )
 }

@@ -87,6 +87,7 @@ import com.example.data.model.currentUtcEpochDay
 import com.example.data.model.todayDateKey
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
+import com.example.i18n.LocalExtendedStrings
 import com.example.i18n.configureTtsLanguage
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.MantraAudioPlayer
@@ -564,6 +565,7 @@ private fun WeekByWeekTriviaSection(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val currentTrimester = journey.trimester()
     val todayKey = remember { todayDateKey() }
     val daySeed = remember { currentUtcEpochDay() }
@@ -680,7 +682,7 @@ private fun WeekByWeekTriviaSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf(0 to "All", 1 to "Tri 1", 2 to "Tri 2", 3 to "Tri 3").forEach { (tri, label) ->
+            listOf(0 to ext.all, 1 to "Tri 1", 2 to "Tri 2", 3 to "Tri 3").forEach { (tri, label) ->
                 FilterChip(
                     selected = selectedTrimesterFilter == tri,
                     onClick = {
@@ -764,7 +766,7 @@ private fun WeekByWeekTriviaSection(
                                 )
                             }
                             Text(
-                                text = "Question ${safeIndex + 1} of ${dailyQuestions.size}",
+                                text = "${ext.questionPrefix} ${safeIndex + 1} / ${dailyQuestions.size}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Medium
@@ -916,6 +918,7 @@ private fun TriviaCompletionCard(
     onBackToDailySet: (() -> Unit)?
 ) {
     val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
     val praiseMessage = when {
         correctCount == totalCount -> "Radiant wisdom! You answered every single question right — Maa and Pita are so well prepared."
         correctCount >= (totalCount - 1) -> "Wonderful job today! You've mastered almost every essential takeaway in this set."
@@ -963,7 +966,7 @@ private fun TriviaCompletionCard(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "$correctCount / $totalCount Correct • +${correctCount * 10} pts earned",
+                    text = "$correctCount / $totalCount ${ext.correctLabel} • ${ext.scorePrefix} +${correctCount * 10}",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
