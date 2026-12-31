@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,7 @@ fun MilestonesScreen(
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
     onAddMilestone: (String, String, Int, MilestoneCategory) -> Unit,
+    onUpdateMilestone: (String, String, String, Int, MilestoneCategory) -> Unit,
     onToggleMilestoneDone: (MilestoneNote) -> Unit,
     onDeleteMilestone: (String) -> Unit
 ) {
@@ -78,6 +80,7 @@ fun MilestonesScreen(
     val ext = LocalExtendedStrings.current
     var selectedFilter by remember { mutableStateOf<MilestoneCategory?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingNote by remember { mutableStateOf<MilestoneNote?>(null) }
 
     val visibleNotes = remember(milestones, selectedFilter) {
         if (selectedFilter == null) milestones
@@ -176,8 +179,10 @@ fun MilestonesScreen(
                 }
             } else {
                 items(visibleNotes, key = { it.id }) { note ->
+                    val canEdit = note.authorUid == profile.userId || note.authorUid.isBlank()
                     MilestoneTimelineCard(
                         note = note,
+                        canEdit = canEdit,
                         onToggleDone = {
                             if (!note.completed) {
                                 haptics.lotusShimmer(profile.warmHapticsEnabled)
@@ -186,6 +191,10 @@ fun MilestonesScreen(
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
                             }
                             onToggleMilestoneDone(note)
+                        },
+                        onEdit = {
+                            haptics.softBlossomTap(profile.warmHapticsEnabled)
+                            editingNote = note
                         },
                         onDelete = { onDeleteMilestone(note.id) }
                     )
@@ -210,7 +219,7 @@ fun MilestonesScreen(
     }
 
     if (showAddDialog) {
-        AddMilestoneDialog(
+        MilestoneFormDialog(
             defaultWeek = journey.currentPregnancyWeek(),
             onSave = { title, content, week, category ->
                 haptics.lotusShimmer(profile.warmHapticsEnabled)
@@ -221,12 +230,27 @@ fun MilestonesScreen(
             onDismiss = { showAddDialog = false }
         )
     }
+
+    editingNote?.let { note ->
+        MilestoneFormDialog(
+            defaultWeek = journey.currentPregnancyWeek(),
+            initialNote = note,
+            onSave = { title, content, week, category ->
+                haptics.lotusShimmer(profile.warmHapticsEnabled)
+                onUpdateMilestone(note.id, title, content, week, category)
+                editingNote = null
+            },
+            onDismiss = { editingNote = null }
+        )
+    }
 }
 
 @Composable
 private fun MilestoneTimelineCard(
     note: MilestoneNote,
+    canEdit: Boolean,
     onToggleDone: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val ext = LocalExtendedStrings.current
@@ -253,12 +277,15 @@ private fun MilestoneTimelineCard(
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState())
                 ) {
                     IconButton(
                         onClick = onToggleDone,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .testTag("toggle_milestone_note_${note.id}")
                     ) {
                         Icon(
@@ -291,13 +318,35 @@ private fun MilestoneTimelineCard(
                         )
                     }
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Filled.DeleteOutline,
-                        contentDescription = "Delete milestone",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (canEdit) {
+                        IconButton(
+                            onClick = onEdit,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("edit_milestone_note_${note.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = ext.edit,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("delete_milestone_note_${note.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteOutline,
+                            contentDescription = "Delete milestone",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -356,16 +405,23 @@ private fun MilestoneTimelineCard(
 }
 
 @Composable
-private fun AddMilestoneDialog(
+internal fun MilestoneFormDialog(
     defaultWeek: Int,
+    initialNote: MilestoneNote? = null,
     onSave: (String, String, Int, MilestoneCategory) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val ext = LocalExtendedStrings.current
-    var title by remember { mutableStateOf("") }
-    var content by remember { mutableStateOf("") }
-    var week by remember { mutableIntStateOf(defaultWeek) }
-    var category by remember { mutableStateOf(MilestoneCategory.LETTER) }
+    val isEditing = initialNote != null
+    var title by remember(initialNote) { mutableStateOf(initialNote?.title.orEmpty()) }
+    var content by remember(initialNote) { mutableStateOf(initialNote?.content.orEmpty()) }
+    var week by remember(initialNote) {
+        mutableIntStateOf((initialNote?.pregnancyWeek?.toInt() ?: defaultWeek).coerceIn(4, 40))
+    }
+    var category by remember(initialNote) {
+        mutableStateOf(initialNote?.parsedCategory() ?: MilestoneCategory.LETTER)
+    }
 
     val prompts = listOf(
         "First Little Flutter!" to "Today I felt your gentle flutter for the first time and smiled with tears of joy.",
@@ -375,23 +431,30 @@ private fun AddMilestoneDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(ext.newMilestoneTitle, style = MaterialTheme.typography.headlineSmall) },
+        title = {
+            Text(
+                text = if (isEditing) ext.edit else ext.newMilestoneTitle,
+                style = MaterialTheme.typography.headlineSmall
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    prompts.forEach { (pTitle, pBody) ->
-                        OutlinedButton(
-                            onClick = {
-                                title = pTitle
-                                content = pBody
-                            },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(pTitle.substringBefore(" "), style = MaterialTheme.typography.labelSmall)
+                if (!isEditing) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        prompts.forEach { (pTitle, pBody) ->
+                            OutlinedButton(
+                                onClick = {
+                                    title = pTitle
+                                    content = pBody
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(pTitle.substringBefore(" "), style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
@@ -448,7 +511,7 @@ private fun AddMilestoneDialog(
                 enabled = title.isNotBlank() && content.isNotBlank(),
                 modifier = Modifier.testTag("save_milestone_button")
             ) {
-                Text(ext.treasureMemory)
+                Text(if (isEditing) strings.save else ext.treasureMemory)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(ext.cancel) } }

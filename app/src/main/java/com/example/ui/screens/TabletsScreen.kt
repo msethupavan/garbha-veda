@@ -113,12 +113,23 @@ private data class TabletPreset(
 )
 
 private val COMMON_PRENATAL_PRESETS = listOf(
-    TabletPreset("Folic Acid", "Folic Acid 5mg", "1 tablet", TabletMeal.BREAKFAST, CalmSoundCue.CHIMES),
+    // Core routine supplements (MoHFW / ICMR / FOGSI guidelines)
+    TabletPreset("Folic Acid", "Folic Acid", "1 tablet", TabletMeal.BREAKFAST, CalmSoundCue.CHIMES),
     TabletPreset("Iron", "Iron + Vitamin C", "1 tablet", TabletMeal.DINNER, CalmSoundCue.RAIN),
     TabletPreset("Calcium + D3", "Calcium + Vitamin D3", "1 tablet", TabletMeal.LUNCH, CalmSoundCue.BREEZE),
-    TabletPreset("Thyroid", "Thyroxine (Thyroid)", "1 tablet", TabletMeal.EARLY_MORNING, CalmSoundCue.CHIMES),
+    TabletPreset("Vitamin D3", "Vitamin D3", "1 capsule", TabletMeal.BREAKFAST, CalmSoundCue.BREEZE),
+    TabletPreset("Vitamin B12", "Vitamin B12", "1 tablet", TabletMeal.BREAKFAST, CalmSoundCue.CHIMES),
+    TabletPreset("Prenatal Multi", "Prenatal Multivitamin", "1 tablet", TabletMeal.BREAKFAST, CalmSoundCue.CHIMES),
     TabletPreset("Omega-3 DHA", "Omega-3 DHA", "1 capsule", TabletMeal.LUNCH, CalmSoundCue.RIVER),
-    TabletPreset("Progesterone", "Progesterone", "1 tablet", TabletMeal.BEDTIME, CalmSoundCue.RAIN)
+    TabletPreset("Protein Powder", "Prenatal Protein", "1 scoop", TabletMeal.BREAKFAST, CalmSoundCue.BREEZE),
+    // Common symptom & doctor-prescribed options
+    TabletPreset("Thyroid", "Thyroxine (Thyroid)", "1 tablet", TabletMeal.EARLY_MORNING, CalmSoundCue.CHIMES),
+    TabletPreset("Progesterone", "Progesterone", "1 tablet", TabletMeal.BEDTIME, CalmSoundCue.RAIN),
+    TabletPreset("Nausea (Dox+B6)", "Doxylamine + Vitamin B6", "1 tablet", TabletMeal.BEDTIME, CalmSoundCue.RAIN),
+    TabletPreset("Vitamin B6", "Vitamin B6 (Pyridoxine)", "1 tablet", TabletMeal.BREAKFAST, CalmSoundCue.CHIMES),
+    TabletPreset("Magnesium", "Magnesium", "1 tablet", TabletMeal.BEDTIME, CalmSoundCue.RIVER),
+    TabletPreset("Low-Dose Aspirin", "Low-Dose Aspirin 75mg", "1 tablet", TabletMeal.DINNER, CalmSoundCue.RAIN),
+    TabletPreset("L-Arginine", "L-Arginine", "1 sachet", TabletMeal.BREAKFAST, CalmSoundCue.RIVER)
 )
 
 @Composable
@@ -915,7 +926,7 @@ private fun AddEditTabletDialog(
             ) {
                 if (existing == null) {
                     Text(
-                        text = "Quick presets (tap to fill)",
+                        text = "Common prenatal tablets (tap to fill, swipe for more)",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

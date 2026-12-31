@@ -62,6 +62,78 @@ enum class TabletInfo(
         "Progesterone can make you sleepy or dizzy, so get up slowly after taking it.",
         "Headache, tender breasts, tiredness, dizziness or an upset stomach. " +
             "Get medical help straight away for chest pain, trouble breathing, a painful swollen leg or bleeding."
+    ),
+    VITAMIN_D3(
+        Regex("\\bvitamin\\s*d3?\\b", RegexOption.IGNORE_CASE),
+        "Vitamin D3",
+        "Helps your body absorb calcium for your baby's growing bones and teeth, and supports your immunity.",
+        "With your main meal (it absorbs best with a little healthy fat).",
+        "Deficiency is common in India even with sunlight; follow the exact dose your doctor advises.",
+        "Usually well tolerated at normal doses. Avoid taking extra high-dose sachets without a doctor's advice."
+    ),
+    VITAMIN_B12(
+        Regex("\\b(vitamin\\s*)?b12\\b|\\bmethylcobalamin\\b", RegexOption.IGNORE_CASE),
+        "Vitamin B12",
+        "Supports your baby's brain and nerve development and helps prevent anaemia, especially on vegetarian diets.",
+        "Any time of day, with or after food.",
+        "Often paired with folic acid and iron in Indian prenatal plans; confirm your blood test level with your doctor.",
+        "Usually very well tolerated. Rarely, mild stomach upset."
+    ),
+    PRENATAL_MULTI(
+        Regex("\\bprenatal\\s*multi|\\bmultivitamin\\b", RegexOption.IGNORE_CASE),
+        "Prenatal multivitamin",
+        "Covers key vitamins and minerals together when your doctor recommends an all-in-one prenatal tablet.",
+        "With or just after a meal and a full glass of water.",
+        "Check with your doctor if your multivitamin already contains iron or calcium before adding separate tablets.",
+        "Mild nausea, constipation or darker stools if it contains iron."
+    ),
+    PROTEIN(
+        Regex("\\bprotein\\b", RegexOption.IGNORE_CASE),
+        "Prenatal protein powder",
+        "Helps meet higher daily protein needs in the second and third trimesters for your baby's tissue growth.",
+        "Mixed in warm milk or water as a mid-morning or evening snack, as advised by your doctor.",
+        "Keep iron tablets away from milk-based protein drinks by about 2 hours.",
+        "Mild bloating or fullness. Check sugar content if you have gestational diabetes."
+    ),
+    DOXYLAMINE_B6(
+        Regex("\\bdoxylamine\\b", RegexOption.IGNORE_CASE),
+        "Doxylamine and vitamin B6",
+        "Often prescribed in early pregnancy for morning sickness and nausea when small meals alone are not enough.",
+        "Exactly as prescribed, commonly at bedtime because it can make you sleepy.",
+        "Get up slowly from bed, and do not take more than your doctor's dose.",
+        "Drowsiness, dry mouth or mild dizziness. Talk to your doctor if you still cannot keep fluids down."
+    ),
+    VITAMIN_B6(
+        Regex("\\b(vitamin\\s*)?b6\\b|\\bpyridoxine\\b", RegexOption.IGNORE_CASE),
+        "Vitamin B6 (pyridoxine)",
+        "Helps ease mild nausea in early pregnancy and supports healthy nerve development.",
+        "With food and water, as directed by your doctor.",
+        "Works alongside small frequent meals, ginger or lemon water.",
+        "Usually gentle at prescribed doses. Avoid high over-the-counter doses."
+    ),
+    MAGNESIUM(
+        Regex("\\bmagnesium\\b", RegexOption.IGNORE_CASE),
+        "Magnesium",
+        "Sometimes advised by doctors to help ease pregnancy leg cramps and support muscle and nerve comfort.",
+        "With food or at bedtime, as prescribed.",
+        "Ask your doctor before adding magnesium alongside calcium or iron tablets.",
+        "Soft stools or mild tummy upset."
+    ),
+    ASPIRIN(
+        Regex("\\baspirin\\b|\\becosprin\\b", RegexOption.IGNORE_CASE),
+        "Low-dose aspirin",
+        "Only take if your doctor prescribes it; commonly used to lower the risk of high blood pressure in pregnancy.",
+        "After dinner or as directed by your doctor, at the same time each day.",
+        "Never start, stop or change aspirin on your own — always follow your OB-GYN's plan.",
+        "Mild stomach upset or easier bruising. Call your doctor right away for any bleeding."
+    ),
+    L_ARGININE(
+        Regex("\\bl-?arginine\\b|\\barginine\\b", RegexOption.IGNORE_CASE),
+        "L-Arginine",
+        "An amino acid sometimes prescribed by OB-GYNs to support blood flow to the placenta and baby.",
+        "Dissolved in water as directed by your doctor, usually once or twice daily.",
+        "Only take when specifically prescribed by your doctor, and check sugar content if monitoring glucose.",
+        "Mild bloating, nausea or stomach upset."
     );
 
     companion object {

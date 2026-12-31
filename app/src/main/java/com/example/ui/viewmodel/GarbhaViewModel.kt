@@ -533,6 +533,28 @@ class GarbhaViewModel(
         }
     }
 
+    fun updateMilestone(
+        milestoneId: String,
+        title: String,
+        content: String,
+        week: Int,
+        category: MilestoneCategory
+    ) {
+        val journey = currentJourney() ?: return
+        viewModelScope.launch {
+            val res = repository.updateMilestoneNote(
+                journeyId = journey.id,
+                milestoneId = milestoneId,
+                title = title,
+                content = content,
+                pregnancyWeek = week,
+                category = category
+            )
+            res.onSuccess { _toastMessage.value = "Milestone note updated." }
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not update milestone." }
+        }
+    }
+
     fun toggleMilestoneDone(milestone: MilestoneNote) {
         val journey = currentJourney() ?: return
         val profile = currentProfile()

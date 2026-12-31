@@ -345,6 +345,31 @@ class GuestGarbhaViewModel(
         _toastMessage.value = "Milestone memory saved."
     }
 
+    fun updateMilestone(
+        milestoneId: String,
+        title: String,
+        content: String,
+        week: Int,
+        category: MilestoneCategory
+    ) {
+        val cleanTitle = title.trim().take(100)
+        val cleanContent = content.trim().take(1500)
+        if (cleanTitle.isEmpty() || cleanContent.isEmpty()) return
+        val updated = _milestones.value.map {
+            if (it.id == milestoneId) {
+                it.copy(
+                    title = cleanTitle,
+                    content = cleanContent,
+                    pregnancyWeek = week.coerceIn(1, 42).toLong(),
+                    category = category.name
+                )
+            } else it
+        }
+        _milestones.value = updated
+        store?.saveMilestones(updated)
+        _toastMessage.value = "Milestone note updated."
+    }
+
     fun toggleMilestoneDone(milestone: MilestoneNote) {
         val nextDone = !milestone.completed
         val byName = if (nextDone) _profile.value.displayName else ""

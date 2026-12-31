@@ -1106,6 +1106,41 @@ class GarbhaRepository(
         }
     }
 
+    suspend fun updateMilestoneNote(
+        journeyId: String,
+        milestoneId: String,
+        title: String,
+        content: String,
+        pregnancyWeek: Int,
+        category: MilestoneCategory
+    ): Result<Unit> {
+        val path = "journeys/$journeyId/milestones/$milestoneId"
+        return try {
+            requireUserId()
+            require(milestoneId.isNotBlank())
+            val cleanTitle = title.trim().take(100)
+            val cleanContent = content.trim().take(1500)
+            require(cleanTitle.isNotEmpty() && cleanContent.isNotEmpty()) { "Title and memory note are required." }
+            db.collection("journeys").document(journeyId)
+                .collection("milestones").document(milestoneId)
+                .update(
+                    mapOf(
+                        "title" to cleanTitle,
+                        "content" to cleanContent,
+                        "pregnancyWeek" to pregnancyWeek.coerceIn(1, 42).toLong(),
+                        "category" to category.name,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun toggleMilestoneCompleted(
         journeyId: String,
         milestoneId: String,

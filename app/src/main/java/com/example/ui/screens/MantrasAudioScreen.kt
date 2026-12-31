@@ -58,7 +58,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -92,8 +91,6 @@ import com.example.wellness.MantraAudioPlayer
 import com.example.wellness.MantraPlayerStatus
 import com.example.wellness.WarmHapticEngine
 
-private val REPEAT_OPTIONS = listOf(1 to "1x", 3 to "3x", 5 to "5x", 11 to "11x", 0 to "Loop")
-
 @Composable
 fun MantrasAudioScreen(
     profile: UserProfile,
@@ -107,9 +104,6 @@ fun MantrasAudioScreen(
     val ext = LocalExtendedStrings.current
 
     var selectedMantra by remember { mutableStateOf(GarbhaContentCatalog.mantras.first()) }
-    var repeatTarget by remember {
-        mutableIntStateOf(if (GarbhaContentCatalog.mantras.first().isShortMantra) 3 else 1)
-    } // 0 = continuous loop
     var backgroundDroneEnabled by remember { mutableStateOf(false) }
     var expandedMantraId by remember { mutableStateOf<String?>(GarbhaContentCatalog.mantras.firstOrNull()?.id) }
     var showEyesClosedOverlay by remember { mutableStateOf(false) }
@@ -124,20 +118,14 @@ fun MantrasAudioScreen(
         }
     }
 
-    fun startRecitation(mantra: GarbhaMantra, overrideTarget: Int? = null) {
-        val effectiveTarget = overrideTarget ?: if (!mantra.isShortMantra && repeatTarget > 3) {
-            1
-        } else {
-            repeatTarget
-        }
-        repeatTarget = effectiveTarget
+    fun startRecitation(mantra: GarbhaMantra) {
         selectedMantra = mantra
         expandedMantraId = mantra.id
         haptics.breathWave(profile.warmHapticsEnabled)
         if (backgroundDroneEnabled && profile.calmSoundEnabled) {
             soundEngine.startAmbient(mantra.pairedSound, true, CalmSoundEngine.BEHIND_CHANT_VOLUME)
         }
-        mantraPlayer.playMantra(mantra, effectiveTarget)
+        mantraPlayer.playMantra(mantra, targetRepetitions = 1)
     }
 
     fun pauseOrResumeRecitation(mantra: GarbhaMantra) {
@@ -248,12 +236,7 @@ fun MantrasAudioScreen(
                                     )
                                     Text(
                                         text = if (isPlaying || isPaused) {
-                                            val repLabel = if (playbackState.targetRepetitions == 0) {
-                                                "Chant ${playbackState.currentRepetition} • Loop"
-                                            } else {
-                                                "Chant ${playbackState.currentRepetition} of ${playbackState.targetRepetitions}"
-                                            }
-                                            "$repLabel • ${formatAudioMillis(playbackState.currentPositionMs)} / ${formatAudioMillis(playbackState.durationMs)}"
+                                            "${formatAudioMillis(playbackState.currentPositionMs)} / ${formatAudioMillis(playbackState.durationMs)}"
                                         } else {
                                             "${activeMantra.sourceLabel()} • ${activeMantra.durationLabel} • For ${LocalParentNames.current.motherInEnglish} & ${journey.babyNickname}"
                                         },
@@ -350,33 +333,6 @@ fun MantrasAudioScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.padding(12.dp)
-                                )
-                            }
-                        }
-
-                        // Repeat Count Chips
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Chants:",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            REPEAT_OPTIONS.forEach { (countVal, label) ->
-                                FilterChip(
-                                    selected = repeatTarget == countVal,
-                                    onClick = {
-                                        haptics.softBlossomTap(profile.warmHapticsEnabled)
-                                        repeatTarget = countVal
-                                        mantraPlayer.setTargetRepetitions(countVal)
-                                    },
-                                    label = { Text(label) },
-                                    modifier = Modifier.testTag("mantra_repeat_$label")
                                 )
                             }
                         }
@@ -517,10 +473,7 @@ fun MantrasAudioScreen(
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
                                 stopAllPlayback()
                             }
-                            else -> {
-                                val defaultReps = if (mantra.isShortMantra) repeatTarget.coerceAtLeast(1) else 1
-                                startRecitation(mantra, overrideTarget = defaultReps)
-                            }
+                            else -> startRecitation(mantra)
                         }
                     },
                     onStop = {
@@ -536,8 +489,6 @@ fun MantrasAudioScreen(
         EyesClosedMantraDialog(
             mantra = activeMantra,
             status = playbackState.status,
-            currentChantCount = playbackState.currentRepetition,
-            repeatTarget = playbackState.targetRepetitions,
             positionMs = playbackState.currentPositionMs,
             durationMs = playbackState.durationMs,
             onTogglePlay = {
@@ -741,8 +692,6 @@ private fun GarbhaMantra.sourceLabel(): String = if (isAiVoice) "$scriptureSourc
 private fun EyesClosedMantraDialog(
     mantra: GarbhaMantra,
     status: MantraPlayerStatus,
-    currentChantCount: Int,
-    repeatTarget: Int,
     positionMs: Int,
     durationMs: Int,
     onTogglePlay: () -> Unit,
@@ -828,9 +777,7 @@ private fun EyesClosedMantraDialog(
                         } else {
                             Text(
                                 text = when (status) {
-                                    MantraPlayerStatus.PLAYING -> {
-                                        if (repeatTarget == 0) "Chant $currentChantCount" else "$currentChantCount / $repeatTarget"
-                                    }
+                                    MantraPlayerStatus.PLAYING -> "Playing"
                                     MantraPlayerStatus.PAUSED -> "Paused"
                                     else -> "Ready"
                                 },

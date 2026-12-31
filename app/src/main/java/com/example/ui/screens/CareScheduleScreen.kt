@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -32,6 +34,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -42,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,10 +59,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import com.example.data.model.CalmSoundCue
 import com.example.data.model.CareReminder
 import com.example.data.model.DailyHealthLog
@@ -163,6 +175,7 @@ fun CareScheduleScreen(
     onToggleAppointmentDone: (DoctorAppointment) -> Unit,
     onDeleteAppointment: (String) -> Unit,
     onAddMilestone: (String, String, Int, MilestoneCategory) -> Unit,
+    onUpdateMilestone: (String, String, String, Int, MilestoneCategory) -> Unit,
     onToggleMilestoneDone: (MilestoneNote) -> Unit,
     onDeleteMilestone: (String) -> Unit,
     onSignInToSync: () -> Unit,
@@ -266,6 +279,7 @@ fun CareScheduleScreen(
                     onTogglePartnerTask = onTogglePartnerTask,
                     onDeletePartnerTask = onDeletePartnerTask,
                     onAddMilestone = onAddMilestone,
+                    onUpdateMilestone = onUpdateMilestone,
                     onToggleMilestoneDone = onToggleMilestoneDone,
                     onDeleteMilestone = onDeleteMilestone,
                     onToggleAppointmentDone = onToggleAppointmentDone,
@@ -495,8 +509,8 @@ fun CareScheduleScreen(
 
     if (showAddAppointmentDialog) {
         AddAppointmentDialog(
-            onSave = { title, doctor, clinic, date, time, notes ->
-                onAddAppointment(title, doctor, clinic, date, time, System.currentTimeMillis(), notes)
+            onSave = { title, doctor, clinic, date, time, epochMillis, notes ->
+                onAddAppointment(title, doctor, clinic, date, time, epochMillis, notes)
                 showAddAppointmentDialog = false
             },
             onDismiss = { showAddAppointmentDialog = false }
@@ -766,24 +780,36 @@ private fun AddReminderDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddAppointmentDialog(
-    onSave: (String, String, String, String, String, String) -> Unit,
+    onSave: (String, String, String, String, String, Long, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val ext = LocalExtendedStrings.current
     var title by remember { mutableStateOf("") }
     var doctor by remember { mutableStateOf("") }
     var clinic by remember { mutableStateOf("") }
-    var dateText by remember { mutableStateOf("") }
+    var selectedDateMillis by remember { mutableStateOf<Long?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var timeText by remember { mutableStateOf("10:30 AM") }
     var notes by remember { mutableStateOf("") }
+
+    val dateFormatter = remember {
+        SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+    }
+    val dateLabel = selectedDateMillis?.let { dateFormatter.format(Date(it)) } ?: ""
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(ext.visitsAddTitle, style = MaterialTheme.typography.headlineSmall) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(100) },
@@ -811,25 +837,61 @@ private fun AddAppointmentDialog(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = dateText,
-                        onValueChange = { dateText = it.take(30) },
-                        label = { Text(ext.visitsDateLabel) },
-                        placeholder = { Text("24 Dec") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = timeText,
-                        onValueChange = { timeText = it.take(20) },
-                        label = { Text(ext.visitsTimeLabel) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
-                    )
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClickLabel = ext.visitsDateLabel, role = Role.Button) {
+                            showDatePicker = true
+                        }
+                        .testTag("appointment_date_picker_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CalendarMonth,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = ext.visitsDateLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = dateLabel.ifBlank { "Pick a date" },
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (dateLabel.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
+                                color = if (dateLabel.isNotBlank()) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        Text(
+                            text = ext.change,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
+                OutlinedTextField(
+                    value = timeText,
+                    onValueChange = { timeText = it.take(20) },
+                    label = { Text(ext.visitsTimeLabel) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it.take(500) },
@@ -844,7 +906,15 @@ private fun AddAppointmentDialog(
             Button(
                 onClick = {
                     if (title.isNotBlank()) {
-                        onSave(title, doctor, clinic, dateText.ifBlank { "Upcoming" }, timeText.ifBlank { "10:00 AM" }, notes)
+                        onSave(
+                            title,
+                            doctor,
+                            clinic,
+                            dateLabel.ifBlank { "Upcoming" },
+                            timeText.ifBlank { "10:00 AM" },
+                            selectedDateMillis?.coerceAtLeast(0L) ?: System.currentTimeMillis(),
+                            notes
+                        )
                     }
                 },
                 enabled = title.isNotBlank(),
@@ -855,4 +925,31 @@ private fun AddAppointmentDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(ext.cancel) } }
     )
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDateMillis ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { selectedDateMillis = it }
+                        showDatePicker = false
+                    },
+                    modifier = Modifier.testTag("confirm_appointment_date_button")
+                ) {
+                    Text(ext.done)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(ext.cancel)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }

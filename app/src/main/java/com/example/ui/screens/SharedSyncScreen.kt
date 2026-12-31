@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Medication
@@ -129,6 +130,7 @@ fun SharedSyncScreen(
     onTogglePartnerTask: (PartnerCareTask) -> Unit,
     onDeletePartnerTask: (String) -> Unit,
     onAddMilestone: (String, String, Int, MilestoneCategory) -> Unit,
+    onUpdateMilestone: (String, String, String, Int, MilestoneCategory) -> Unit,
     onToggleMilestoneDone: (MilestoneNote) -> Unit,
     onDeleteMilestone: (String) -> Unit,
     onToggleAppointmentDone: (DoctorAppointment) -> Unit,
@@ -144,6 +146,7 @@ fun SharedSyncScreen(
     var selectedFilter by remember { mutableStateOf(SharedSyncFilter.ALL) }
     var selectedAssignee by remember { mutableStateOf<TaskAssignee?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingMilestone by remember { mutableStateOf<MilestoneNote?>(null) }
 
     val dailyDone = remember(reminders, tablets) {
         reminders.count { it.completedToday() } + tablets.count { it.takenToday() }
@@ -390,8 +393,10 @@ fun SharedSyncScreen(
                     }
                 } else {
                     items(sortedMilestones, key = { "ms_${it.id}" }) { milestone ->
+                        val canEdit = milestone.authorUid == profile.userId || milestone.authorUid.isBlank()
                         SharedMilestoneCheckCard(
                             milestone = milestone,
+                            canEdit = canEdit,
                             onToggle = {
                                 if (!milestone.completed) {
                                     haptics.lotusShimmer(profile.warmHapticsEnabled)
@@ -400,6 +405,10 @@ fun SharedSyncScreen(
                                     haptics.softBlossomTap(profile.warmHapticsEnabled)
                                 }
                                 onToggleMilestoneDone(milestone)
+                            },
+                            onEdit = {
+                                haptics.softBlossomTap(profile.warmHapticsEnabled)
+                                editingMilestone = milestone
                             },
                             onDelete = {
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
@@ -470,6 +479,19 @@ fun SharedSyncScreen(
                 showAddDialog = false
             },
             onDismiss = { showAddDialog = false }
+        )
+    }
+
+    editingMilestone?.let { note ->
+        MilestoneFormDialog(
+            defaultWeek = journey.currentPregnancyWeek(),
+            initialNote = note,
+            onSave = { title, content, week, cat ->
+                haptics.lotusShimmer(profile.warmHapticsEnabled)
+                onUpdateMilestone(note.id, title, content, week, cat)
+                editingMilestone = null
+            },
+            onDismiss = { editingMilestone = null }
         )
     }
 }
@@ -1127,7 +1149,9 @@ private fun SharedJointTaskCard(
 @Composable
 private fun SharedMilestoneCheckCard(
     milestone: MilestoneNote,
+    canEdit: Boolean,
     onToggle: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val ext = LocalExtendedStrings.current
@@ -1224,15 +1248,31 @@ private fun SharedMilestoneCheckCard(
                     )
                 }
             }
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.DeleteOutline,
-                    contentDescription = "Delete milestone",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (canEdit) {
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("sync_edit_milestone_${milestone.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = ext.edit,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.DeleteOutline,
+                        contentDescription = "Delete milestone",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
