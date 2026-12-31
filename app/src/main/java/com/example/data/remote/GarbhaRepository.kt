@@ -745,6 +745,23 @@ class GarbhaRepository(
         }
     }
 
+    suspend fun markReadToBaby(journeyId: String, role: ParentRole, epochDay: Long): Result<Unit> {
+        val path = "journeys/$journeyId"
+        return try {
+            requireUserId()
+            val field = if (role == ParentRole.MOTHER) "motherReadEpochDay" else "fatherReadEpochDay"
+            db.collection("journeys").document(journeyId).update(
+                mapOf(field to epochDay, "updatedAt" to FieldValue.serverTimestamp())
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     // --- DAILY HEALTH LOG ---
 
     /** Leave [sleepHours] or [mood] null when she has not entered them; nothing is saved for them. */

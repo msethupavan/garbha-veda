@@ -77,6 +77,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.R
 import com.example.data.local.BabyCardPrefs
 import com.example.data.model.BabyMessages
+import com.example.data.model.BabyReadings
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
 import com.example.data.model.GarbhaContentCatalog
@@ -117,7 +118,8 @@ fun JourneyHomeScreen(
     appointments: List<DoctorAppointment>,
     loadStatus: LoadStatus,
     babyCard: BabyCardPrefs,
-    onOpenBabyMessage: (Long) -> Unit,
+    onUpdateBabyCard: (BabyCardPrefs) -> Unit,
+    onReadToBaby: (ParentRole, Long) -> Unit,
     onRetryLoading: () -> Unit,
     haptics: WarmHapticEngine,
     soundEngine: CalmSoundEngine,
@@ -147,11 +149,18 @@ fun JourneyHomeScreen(
     var inspectedWeek by remember(actualWeek) { mutableIntStateOf(actualWeek) }
     val growth = remember(inspectedWeek) { GarbhaContentCatalog.growthForWeek(inspectedWeek) }
 
-    // Checked again on return, so an app left open overnight shows the new day's message
+    // Checked again on return, so an app left open overnight shows the new day's lines
     var today by remember { mutableLongStateOf(currentUtcEpochDay()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { today = currentUtcEpochDay() }
-    val babyMessage = remember(journey.dueDateEpochDay, today) {
-        BabyMessages.forDay(journey.dueDateEpochDay, today)
+    val names = LocalParentNames.current
+    var parent by remember(profile.role) { mutableStateOf(profile.parsedRole()) }
+    var motherReads by remember(today) { mutableStateOf(false) }
+    val message = remember(journey.dueDateEpochDay, today) {
+        BabyMessages.forMother(journey.dueDateEpochDay, today)
+    }
+    val skips = babyCard.skipsOn(today)
+    val reading = remember(parent, journey.dueDateEpochDay, today, skips) {
+        BabyReadings.forDay(parent, journey.dueDateEpochDay, today, skips)
     }
 
     var showPartnerDialog by remember { mutableStateOf(false) }
@@ -191,33 +200,61 @@ fun JourneyHomeScreen(
                 item { LoadProblemCard(onRetry = onRetryLoading) }
             }
 
-            // 2. Baby's message for today
-            if (babyCard.shown && babyMessage != null) {
+            // 2. Baby's message for the mother, and lines baby asks the father to read
+            if (babyCard.shown && message != null && reading != null) {
                 item {
-                    val shareLabel = if (profile.parsedRole() == ParentRole.MOTHER) care.shareWithPita else care.share
-                    BabyMessageCard(
+                    val other = if (parent == ParentRole.MOTHER) ParentRole.FATHER else ParentRole.MOTHER
+                    val showMessage = parent == ParentRole.MOTHER && !motherReads
+                    fun hasRead(role: ParentRole) = babyCard.readDay(role) == today || journey.readEpochDay(role) == today
+                    fun celebrate() {
+                        haptics.lotusShimmer(profile.warmHapticsEnabled)
+                        soundEngine.playRagaNote(4, profile.calmSoundEnabled)
+                    }
+                    BabyMomentCard(
                         epochDay = today,
-                        message = babyMessage,
-                        tomorrow = BabyMessages.forDay(journey.dueDateEpochDay, today + 1)?.topic,
-                        opened = babyCard.openedEpochDay == today,
-                        shareLabel = shareLabel,
-                        onOpen = {
-                            haptics.lotusShimmer(profile.warmHapticsEnabled)
-                            soundEngine.playRagaNote(4, profile.calmSoundEnabled)
-                            onOpenBabyMessage(today)
-                        },
-                        onSayHiAgain = { haptics.lotusShimmer(profile.warmHapticsEnabled) },
-                        onShare = {
-                            tap {
-                                val send = Intent(Intent.ACTION_SEND)
-                                    .setType("text/plain")
-                                    .putExtra(
-                                        Intent.EXTRA_TEXT,
-                                        "${babyMessage.hello} ${babyMessage.words}\n\n${care.tryToday}: ${babyMessage.activity}"
-                                    )
-                                runCatching { context.startActivity(Intent.createChooser(send, shareLabel)) }
+                        parent = parent,
+                        message = if (!showMessage) null else MessageForMother(
+                            message = message,
+                            tomorrow = BabyMessages.forMother(journey.dueDateEpochDay, today + 1)?.topic,
+                            opened = babyCard.openedEpochDay == today,
+                            onOpen = {
+                                celebrate()
+                                onUpdateBabyCard(babyCard.copy(openedEpochDay = today))
+                            },
+                            onShare = {
+                                tap {
+                                    val text = "${message.hello} ${message.words}\n\n${care.tryToday}: ${message.activity}"
+                                    val send = Intent(Intent.ACTION_SEND)
+                                        .setType("text/plain")
+                                        .putExtra(Intent.EXTRA_TEXT, text.withParentNames(names))
+                                    runCatching { context.startActivity(Intent.createChooser(send, care.share)) }
+                                }
+                            },
+                            onReadToo = { tap { motherReads = true } }
+                        ),
+                        lines = if (showMessage) null else LinesToRead(
+                            reading = reading,
+                            request = if (parent == ParentRole.FATHER) {
+                                BabyMessages.forFather(journey.dueDateEpochDay, today)
+                            } else {
+                                null
+                            },
+                            done = hasRead(parent),
+                            onSkip = { tap { onUpdateBabyCard(babyCard.withSkip(today)) } },
+                            onDone = {
+                                celebrate()
+                                onUpdateBabyCard(babyCard.withRead(parent, today))
+                                onReadToBaby(parent, today)
+                            },
+                            onBackToMessage = if (parent == ParentRole.MOTHER) {
+                                { tap { motherReads = false } }
+                            } else {
+                                null
                             }
-                        }
+                        ),
+                        otherParentHasRead = hasRead(other),
+                        onChooseParent = { role -> tap { parent = role } },
+                        onSeeAgain = { haptics.lotusShimmer(profile.warmHapticsEnabled) }
                     )
                 }
             }

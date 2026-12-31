@@ -150,6 +150,9 @@ data class PregnancyJourney(
     /** What the family calls each parent. Blank until they choose, so the usual names are used. */
     val motherCalled: String = "",
     val fatherCalled: String = "",
+    /** The last day each parent read to baby, so the other one can see it. */
+    val motherReadEpochDay: Long = -1L,
+    val fatherReadEpochDay: Long = -1L,
     val babyNickname: String = "Little Lotus",
     val dueDateEpochDay: Long = defaultDueDateEpochDay(),
     val inviteCode: String = "",
@@ -172,6 +175,9 @@ data class PregnancyJourney(
         val daysElapsed = (280L - daysRemaining).coerceIn(28L, 280L)
         return (daysElapsed % 7L).toInt().coerceIn(0, 6)
     }
+
+    fun readEpochDay(role: ParentRole): Long =
+        if (role == ParentRole.MOTHER) motherReadEpochDay else fatherReadEpochDay
 
     fun daysUntilDue(todayEpochDay: Long = currentUtcEpochDay()): Int {
         return max(0, (dueDateEpochDay - todayEpochDay).toInt())

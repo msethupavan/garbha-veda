@@ -22,11 +22,11 @@ class BabyMessagesTest {
 
     @Test
     fun messagesMatchTheWeek() {
-        assertEquals("Hi Amma! I have just arrived.", onDay(4)?.hello)
+        assertEquals("Hi Maa! I have just arrived.", onDay(4)?.hello)
         assertEquals("We are halfway!", onDay(20)?.hello)
         assertEquals("A test for sugar.", onDay(24, 4)?.hello)
         assertEquals("Sleep on your side.", onDay(28, 6)?.hello)
-        assertEquals("Any day now, Amma!", onDay(40)?.hello)
+        assertEquals("Any day now, Maa!", onDay(40)?.hello)
     }
 
     @Test
@@ -45,5 +45,22 @@ class BabyMessagesTest {
     @Test
     fun aVeryEarlyDateStillHasAMessage() {
         assertEquals(onDay(4), onDay(2))
+    }
+
+    @Test
+    fun eachParentGetsOnlyTheirOwnMessages() {
+        for (day in due - 252..BabyMessages.lastEpochDay(due)) {
+            val mother = BabyMessages.forMother(due, day)!!
+            assertTrue(mother.topic != BabyTopic.FATHER)
+            assertTrue(listOf(mother.hello, mother.words, mother.activity).none { it.startsWith("Paa") })
+            assertEquals(BabyMessages.forDay(due, day)!!.topic == BabyTopic.FATHER, BabyMessages.forFather(due, day) != null)
+        }
+        assertEquals("A message for Paa.", BabyMessages.forFather(due, due - 280 + 4 * 7 + 5)?.hello)
+        assertNull(BabyMessages.forMother(due, due + 14))
+    }
+
+    @Test
+    fun lovingNotesAreAllDifferent() {
+        assertEquals(12, BabyMessages.lovingNotes.toSet().size)
     }
 }

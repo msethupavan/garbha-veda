@@ -1015,3 +1015,37 @@ test("Fetal kick sessions support couple logging, member sync, Kotlin list query
     motherDb.collection("journeys").doc(JOURNEY_ID).collection("kick_sessions").doc("kick_1").delete()
   );
 });
+
+test("Members can set the parents' names and mark that they read to baby", async () => {
+  const created = pastTime(10000);
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("journeys").doc(JOURNEY_ID).set({
+      creatorUid: MOTHER_UID,
+      memberUids: [MOTHER_UID, FATHER_UID],
+      motherName: "Priya",
+      fatherName: "Arjun",
+      babyNickname: "Little Lotus",
+      dueDateEpochDay: 20900,
+      inviteCode: INVITE_CODE,
+      latestBlessing: "",
+      latestBlessingFrom: "",
+      triviaScore: 0,
+      completedStoriesCount: 0,
+      screenFreeMinutesTotal: 0,
+      createdAt: created,
+      updatedAt: created,
+    });
+  });
+  const journeyFor = (uid) =>
+    testEnv.authenticatedContext(uid).firestore().collection("journeys").doc(JOURNEY_ID);
+  const father = journeyFor(FATHER_UID);
+
+  await assertSucceeds(father.update({ motherCalled: "Amma", fatherCalled: "Appa", updatedAt: pastTime(1000) }));
+  await assertSucceeds(father.update({ motherCalled: "", fatherCalled: "", updatedAt: pastTime(1000) }));
+  await assertSucceeds(father.update({ fatherReadEpochDay: 20800, updatedAt: pastTime(1000) }));
+
+  await assertFails(father.update({ fatherCalled: "A".repeat(21), updatedAt: pastTime(1000) }));
+  await assertFails(father.update({ fatherCalled: 5, updatedAt: pastTime(1000) }));
+  await assertFails(father.update({ fatherReadEpochDay: "today", updatedAt: pastTime(1000) }));
+  await assertFails(journeyFor(OUTSIDER_UID).update({ fatherCalled: "Appa", updatedAt: pastTime(1000) }));
+});

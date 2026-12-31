@@ -90,6 +90,7 @@ import com.example.data.model.KickStrength
 import com.example.data.model.MaternalMood
 import com.example.data.model.MilestoneCategory
 import com.example.data.model.MilestoneNote
+import com.example.data.model.ParentRole
 import com.example.data.model.PartnerCareTask
 import com.example.data.model.PartnerTaskCategory
 import com.example.data.model.PregnancyJourney
@@ -348,6 +349,7 @@ private fun GuestSanctuaryShell(
             onUpdateCalmPreferences = guestVm::updateCalmPreferences,
             onUpdateJourneyInfo = guestVm::updateJourneyInfo,
             onUpdateParentNames = guestVm::updateParentNames,
+            onReadToBaby = { _, _ -> },
             onSelectLanguage = onSelectLanguage,
             onResetGuestData = guestVm::resetLocalGuestData,
             onSignOutOrExitGuest = onExitGuestForSignIn
@@ -502,6 +504,7 @@ private fun AuthenticatedSanctuaryShell(
                             onUpdateCalmPreferences = viewModel::updateCalmPreferences,
                             onUpdateJourneyInfo = viewModel::updateJourneyInfo,
                             onUpdateParentNames = viewModel::updateParentNames,
+                            onReadToBaby = viewModel::markReadToBaby,
                             onSelectLanguage = onSelectLanguage,
                             onSignOutOrExitGuest = ::handleSignOut
                         )
@@ -597,6 +600,7 @@ private fun SanctuaryScaffoldShell(
     onUpdateCalmPreferences: (Boolean, Boolean, Long) -> Unit,
     onUpdateJourneyInfo: (String, Long) -> Unit,
     onUpdateParentNames: (String, String) -> Unit,
+    onReadToBaby: (ParentRole, Long) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onResetGuestData: (() -> Unit)? = null,
     onSignOutOrExitGuest: () -> Unit
@@ -942,7 +946,8 @@ private fun SanctuaryScaffoldShell(
                                 appointments = shownAppointments,
                                 loadStatus = loadStatus,
                                 babyCard = babyCard,
-                                onOpenBabyMessage = { day -> updateBabyCard(babyCard.copy(openedEpochDay = day)) },
+                                onUpdateBabyCard = ::updateBabyCard,
+                                onReadToBaby = onReadToBaby,
                                 onRetryLoading = onRetryLoading,
                                 haptics = haptics,
                                 soundEngine = soundEngine,

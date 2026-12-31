@@ -2,7 +2,7 @@ package com.example.wellness
 
 import android.content.Context
 import com.example.data.local.BabyCardPrefs
-import com.example.data.model.BabyMessages
+import com.example.data.model.BabyReadings
 
 private const val MORNING_HOUR = 9
 private val requestCode = "baby_daily_message".hashCode()
@@ -22,7 +22,7 @@ internal fun syncBabyReminder(
         body = body,
         hourOfDay = MORNING_HOUR,
         minuteOfHour = 0,
-        lastEpochDay = BabyMessages.lastEpochDay(dueDateEpochDay)
+        lastEpochDay = BabyReadings.lastEpochDay(dueDateEpochDay)
     )
     CalmReminderScheduler.syncSavedAlarms(
         context,

@@ -28,9 +28,11 @@ The app has five tabs: Journey, Rest, Wisdom, Care and Notes.
 
 ### 🏠 Journey: today at a glance
 
-- A daily message from baby, with one small activity, from week 4 until about two weeks after the due date
+- A daily message from baby for the mother, with one small activity, until about two weeks after the due date
+- Baby asks the father to read a few lines aloud each day, and reacts when he is done. The mother can read too, and each parent can see that the other has read
 - Today's tablets, water, sleep, mood and kicks in one card
-- The next doctor visit, and how baby is growing this week
+- How baby is growing each week, with a picture beside something of about the same size
+- The next doctor visit
 
 ### 🪷 Rest: relax and bond
 
@@ -61,7 +63,7 @@ The app has five tabs: Journey, Rest, Wisdom, Care and Notes.
 
 English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ and മലയാളം.
 
-Some text is still only in English, including baby's daily messages. Finishing the translation is on the [roadmap](#roadmap), and help is welcome.
+Some text is still only in English, including baby's messages and the lines to read. Finishing the translation is on the [roadmap](#roadmap), and help is welcome.
 
 ## Privacy
 

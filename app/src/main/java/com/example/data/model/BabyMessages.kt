@@ -1,7 +1,7 @@
 package com.example.data.model
 
 /** What baby talks about. One for each day of a pregnancy week, in this order. */
-enum class BabyTopic { GROWING, MOVING, EATING, BONDING, CHECKUP, PITA, CALM }
+enum class BabyTopic { GROWING, MOVING, EATING, BONDING, CHECKUP, FATHER, CALM }
 
 data class BabyMessage(
     val topic: BabyTopic,
@@ -27,10 +27,9 @@ data class BabyMessage(
 object BabyMessages {
     private const val PREGNANCY_DAYS = 280L
     private const val FIRST_DAY = 28L
-    private const val DAYS_AFTER_DUE_DATE = 13L
 
     /** Baby stops writing two weeks after the due date, when the baby has surely been born. */
-    fun lastEpochDay(dueDateEpochDay: Long): Long = dueDateEpochDay + DAYS_AFTER_DUE_DATE
+    fun lastEpochDay(dueDateEpochDay: Long): Long = BabyReadings.lastEpochDay(dueDateEpochDay)
 
     /** Null once [lastEpochDay] has passed. Week 40 is used again for the week after it. */
     fun forDay(dueDateEpochDay: Long, todayEpochDay: Long): BabyMessage? {
@@ -40,6 +39,18 @@ object BabyMessages {
         return all.getOrNull(index) ?: all.getOrNull(index - BabyTopic.entries.size)
     }
 
+    /** Never the message meant for the father. On that day of the week she gets a loving note instead. */
+    fun forMother(dueDateEpochDay: Long, todayEpochDay: Long): BabyMessage? {
+        val message = forDay(dueDateEpochDay, todayEpochDay)
+        if (message?.topic != BabyTopic.FATHER) return message
+        val week = (PREGNANCY_DAYS - (dueDateEpochDay - todayEpochDay)).coerceAtLeast(FIRST_DAY) / 7
+        return lovingNotes[week.mod(lovingNotes.size)]
+    }
+
+    /** Baby's small request to the father, once a week. Null on the other days. */
+    fun forFather(dueDateEpochDay: Long, todayEpochDay: Long): BabyMessage? =
+        forDay(dueDateEpochDay, todayEpochDay)?.takeIf { it.topic == BabyTopic.FATHER }
+
     private fun day(hello: String, words: String, activity: String) = Triple(hello, words, activity)
 
     private fun week(vararg days: Triple<String, String, String>): List<BabyMessage> =
@@ -47,9 +58,60 @@ object BabyMessages {
             BabyMessage(BabyTopic.entries[i], hello, words, activity)
         }
 
+    internal val lovingNotes: List<BabyMessage> = listOf(
+        BabyMessage(
+            BabyTopic.BONDING, "You are my favourite place.", "It is warm here, and I am with you all day.",
+            "Rest both hands on your belly for a minute."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "I like being with you.", "We don't have to do anything special today.",
+            "Sit somewhere comfortable for 5 minutes and do nothing."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "You are doing well, Maa.", "Even on the days when it doesn't feel like it.",
+            "Tell yourself one kind thing, out loud."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "Let's look at the sky.", "I want to see it with you one day.",
+            "Look up for a minute and tell me what you see."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "What made you smile today?", "I would love to know.",
+            "Tell me about one good moment from today."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "Your voice is my home.", "Loud, soft or sleepy, I will love it.",
+            "Talk to me about anything for a minute."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "Let someone help you.", "You take care of me. Someone can take care of you.",
+            "Ask for help with one small thing today."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "I will have your stories.", "The funny ones are the best.",
+            "Tell me about a time you laughed until you cried."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "Do something you love.", "Your happy things will be my happy things.",
+            "Spend 10 minutes on something just for you."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "Thank you for today.", "You carried me through all of it.",
+            "Name one thing your body did well today."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "Remember this day with me.", "It will be a story for us later.",
+            "Take a photo of something ordinary and lovely."
+        ),
+        BabyMessage(
+            BabyTopic.BONDING, "I am never far away.", "Wherever you go today, I come too.",
+            "Say \"we\" instead of \"I\" for a while, and smile."
+        )
+    )
+
     internal val all: List<BabyMessage> = listOf(
         week( // 4
-            day("Hi Amma! I have just arrived.", "I am about as big as a mustard seed, and I am settling into my new home.",
+            day("Hi Maa! I have just arrived.", "I am about as big as a mustard seed, and I am settling into my new home.",
                 "Put one hand on your belly and say hello."),
             day("Let's start softly.", "You don't need to do anything big for me. A gentle walk is lovely.",
                 "Walk for 10 minutes at a pace where you can still talk easily."),
@@ -59,8 +121,8 @@ object BabyMessages {
                 "Write one line to me in Notes: how did you feel when you found out?"),
             day("A small tablet helps me.", "Folic acid helps my brain and spine form well in these early weeks.",
                 "Ask your doctor about your daily folic acid tablet, if you have not yet."),
-            day("A message for Paa.", "Amma may feel tired already, even if nobody can see me.",
-                "Paa, take one job off Amma's list today."),
+            day("A message for Paa.", "Maa may feel tired already, even if nobody can see me.",
+                "Paa, take one job off Maa's list today."),
             day("Breathe with me.", "When you slow down, our day feels softer.",
                 "Sit comfortably and take 5 slow breaths, without holding any of them.")
         ),
@@ -75,7 +137,7 @@ object BabyMessages {
                 "Choose a nickname for me. You can add it in Settings."),
             day("Let's make a list.", "A doctor will want to know about your health before me too.",
                 "Write down any medicines you take and any illness you have had."),
-            day("Paa, listen first.", "Amma may have big feelings this week.",
+            day("Paa, listen first.", "Maa may have big feelings this week.",
                 "Paa, ask her \"How are you today?\" and just listen."),
             day("Hum like a bee.", "Bhramari is a soft humming breath from yoga.",
                 "Breathe in, then hum gently as you breathe out. Do 5 rounds.")
@@ -107,7 +169,7 @@ object BabyMessages {
                 "Pick one song that will be ours."),
             day("I get my own card.", "The Mother and Child Protection card keeps all our checks in one place.",
                 "Ask for it at your visit, and keep it safe."),
-            day("Paa, open the windows.", "Strong smells can upset Amma now.",
+            day("Paa, open the windows.", "Strong smells can upset Maa now.",
                 "Paa, cook something simple that she can enjoy."),
             day("Mountain time.", "In Tadasana, you stand tall and steady like a mountain.",
                 "Stand with both feet flat and take 5 slow breaths. Keep a wall nearby.")
@@ -119,11 +181,11 @@ object BabyMessages {
                 "Take a 10 minute walk after a meal."),
             day("Tea time? Just a little.", "Too much caffeine is not good for us.",
                 "Keep tea and coffee to about 2 small cups in the whole day."),
-            day("Tell me about your Amma.", "She is my grandmother. What is she like?",
+            day("Tell me about your own mother.", "She is my grandmother. What is she like?",
                 "Tell me one happy story from when you were small."),
             day("Will you see me soon?", "A scan before 24 weeks shows how old I am and how I am doing.",
                 "Ask your doctor when our first scan should be."),
-            day("Paa, a kind word.", "Amma may not feel like herself today.",
+            day("Paa, a kind word.", "Maa may not feel like herself today.",
                 "Paa, tell her one thing you love about her."),
             day("Sleep early tonight.", "The night is quiet, and so am I.",
                 "Put your phone away 30 minutes before bed.")
@@ -156,7 +218,7 @@ object BabyMessages {
             day("Know when to call.", "Bleeding, bad pain or fever should not wait.",
                 "Open \"When to call the doctor\" and save your doctor's number."),
             day("Paa, save the number too.", "Then we are all ready.",
-                "Paa, save Amma's doctor in your phone."),
+                "Paa, save Maa's doctor in your phone."),
             day("A quiet mind.", "You don't have to stop your thoughts. Let them pass like clouds.",
                 "Sit quietly for 5 minutes.")
         ),
@@ -171,7 +233,7 @@ object BabyMessages {
                 "Take a photo of yourself today for our memories."),
             day("A question for the doctor.", "Some parents choose extra screening tests around now.",
                 "Ask which tests are useful for us, and why."),
-            day("Paa, a foot rub?", "Amma's feet carry two of us now.",
+            day("Paa, a foot rub?", "Maa's feet carry two of us now.",
                 "Paa, give her feet a gentle rub tonight."),
             day("Rest from the screen.", "Your eyes work hard all day.",
                 "Close your eyes for 5 minutes with a sound you like.")
@@ -188,8 +250,8 @@ object BabyMessages {
             day("A vaccine for us both.", "The Td vaccine protects us from tetanus and diphtheria.",
                 "Ask if your first Td dose is due."),
             day("Paa, plan something small.", "A happy day is a gift for all of us.",
-                "Paa, plan a quiet outing Amma will enjoy."),
-            day("Thank you, Amma.", "Twelve weeks of care, and I felt all of it.",
+                "Paa, plan a quiet outing Maa will enjoy."),
+            day("Thank you, Maa.", "Twelve weeks of care, and I felt all of it.",
                 "Think of three things you are thankful for tonight.")
         ),
         week( // 13
@@ -220,7 +282,7 @@ object BabyMessages {
             day("A new tablet may begin.", "Doctors often start iron and folic acid tablets around 14 to 16 weeks.",
                 "Ask about yours. Take it with water or lemon juice."),
             day("Paa, be the reminder.", "Tablets are easy to forget.",
-                "Paa, ask Amma if she has taken today's tablets."),
+                "Paa, ask Maa if she has taken today's tablets."),
             day("Easy yoga.", "A trained teacher can show you what is safe for us.",
                 "Before you join a class, ask your doctor if yoga suits you.")
         ),
@@ -236,7 +298,7 @@ object BabyMessages {
             day("Two tablets, two times.", "Iron and calcium don't work well when taken together.",
                 "Take calcium with a meal, and iron at a different time."),
             day("Paa, what will you teach me?", "Cricket? Cooking? Jokes?",
-                "Paa, tell Amma one thing you want to teach me."),
+                "Paa, tell Maa one thing you want to teach me."),
             day("A cooling breath.", "A slow, soft breath can help on a warm day.",
                 "Sit in a cool place and take 10 slow breaths.")
         ),
@@ -252,7 +314,7 @@ object BabyMessages {
             day("Is a second dose due?", "The second Td dose comes at least four weeks after the first.",
                 "Check your card for the date."),
             day("Paa, sing too!", "Your voice will be special to me.",
-                "Paa, sing one line with Amma. Even badly!"),
+                "Paa, sing one line with Maa. Even badly!"),
             day("Feet up.", "You have been carrying us both all day.",
                 "Rest with your feet raised for 15 minutes.")
         ),
@@ -268,7 +330,7 @@ object BabyMessages {
             day("A question about worms.", "In India, one deworming tablet is often given in this stage.",
                 "Ask your doctor if you need it. Don't take it on your own."),
             day("Paa, make her laugh.", "I like happy days.",
-                "Paa, tell Amma your silliest joke."),
+                "Paa, tell Maa your silliest joke."),
             day("Listen to the rain.", "Nature sounds can be so restful.",
                 "Play a river or rain sound for 10 minutes.")
         ),
@@ -300,7 +362,7 @@ object BabyMessages {
             day("Bring your questions.", "No question is too small for the doctor.",
                 "Write two questions for the scan or your next visit."),
             day("Paa, come close.", "I am learning voices.",
-                "Paa, speak to me near Amma's belly tonight."),
+                "Paa, speak to me near Maa's belly tonight."),
             day("A kind thought.", "Your body is doing something wonderful.",
                 "Tell yourself: \"I am doing well.\"")
         ),
@@ -332,7 +394,7 @@ object BabyMessages {
             day("The 9th is for us.", "Government health centres give free check-ups to mothers on the 9th of every month.",
                 "Ask your ASHA worker or health centre about it."),
             day("Paa, feel for me.", "Be patient. I may be sleeping!",
-                "Paa, rest your hand on Amma's belly for 5 minutes."),
+                "Paa, rest your hand on Maa's belly for 5 minutes."),
             day("Hum me a tune.", "A slow hum relaxes you.",
                 "Do 5 rounds of Bhramari, the humming breath.")
         ),
@@ -355,7 +417,7 @@ object BabyMessages {
         week( // 23
             day("I am filling out!", "I am starting to store fat, so I will look rounder.",
                 "Smile at your growing belly in the mirror."),
-            day("Warrior Amma!", "A strong stance can make you feel brave.",
+            day("Warrior Maa!", "A strong stance can make you feel brave.",
                 "Stand with your feet wide and arms out for 3 breaths. Stay near a wall."),
             day("Keep the iron going.", "My little store of iron comes from you.",
                 "Have greens or dal with lemon today."),
@@ -380,7 +442,7 @@ object BabyMessages {
             day("A test for sugar.", "Doctors check for pregnancy diabetes after 24 weeks. It is common.",
                 "Ask when to have your sugar test."),
             day("Paa, after dinner?", "A short walk is good for all of us.",
-                "Paa, take Amma for a 10 minute walk tonight."),
+                "Paa, take Maa for a 10 minute walk tonight."),
             day("Just be here.", "Nothing to finish, nothing to fix.",
                 "Sit with both hands on your belly for 5 minutes.")
         ),
@@ -391,7 +453,7 @@ object BabyMessages {
                 "Squeeze, hold for a few seconds and let go. Do it 10 times."),
             day("Drink up!", "Water helps with tiredness and a slow tummy.",
                 "Drink one more glass than you did yesterday."),
-            day("Was that you, Amma?", "I react to sounds now.",
+            day("Was that you, Maa?", "I react to sounds now.",
                 "Clap softly near your belly, and see if I move."),
             day("Did you get your results?", "It is good to know what each test says.",
                 "Ask your doctor to explain your last reports."),
@@ -428,7 +490,7 @@ object BabyMessages {
             day("One more vaccine.", "Tdap helps protect me from whooping cough. It is given at 27 to 36 weeks.",
                 "Ask your doctor about it."),
             day("Paa, do you snore?", "Then I may know that sound too!",
-                "Paa, let Amma pick the comfortable side of the bed."),
+                "Paa, let Maa pick the comfortable side of the bed."),
             day("A longer breath out.", "You will use this breath when I am born.",
                 "Breathe out slowly, as if cooling hot tea. Do it 10 times.")
         ),
@@ -443,7 +505,7 @@ object BabyMessages {
                 "Notice when I move most today."),
             day("If I move less, call.", "My usual pattern matters more than any number.",
                 "If I move less than usual, call your doctor at once. Don't wait for tomorrow."),
-            day("Paa, learn my dance too.", "Ask Amma when I am most awake.",
+            day("Paa, learn my dance too.", "Ask Maa when I am most awake.",
                 "Paa, sit with us at that time today."),
             day("Sleep on your side.", "From now on, it is safest to fall asleep on your side.",
                 "Put a pillow between your knees tonight. If you wake on your back, just turn over.")
@@ -460,7 +522,7 @@ object BabyMessages {
             day("Our third visit.", "A visit is planned between 28 and 34 weeks.",
                 "Check that it is booked."),
             day("Paa, build my corner.", "A small, clean place is enough.",
-                "Paa, choose where I will sleep, together with Amma."),
+                "Paa, choose where I will sleep, together with Maa."),
             day("Nap with me.", "I sleep a lot, and you may too.",
                 "Take a short nap on your side today.")
         ),
@@ -524,7 +586,7 @@ object BabyMessages {
             day("Who will be with you?", "A person you trust makes birth easier.",
                 "Choose your birth companion, and ask if the hospital allows it."),
             day("Paa, practise with us.", "Slow breathing works better together.",
-                "Paa, breathe slowly with Amma for 3 minutes."),
+                "Paa, breathe slowly with Maa for 3 minutes."),
             day("Let go of one thing.", "Not everything must be done before I come.",
                 "Cross one thing off your list today.")
         ),
@@ -539,7 +601,7 @@ object BabyMessages {
                 "Describe the room where I will sleep."),
             day("Which way am I facing?", "The doctor can feel my position.",
                 "Ask about my position and growth at your next visit."),
-            day("Paa, pack with us.", "Clothes for Amma, clothes for me, and all the papers.",
+            day("Paa, pack with us.", "Clothes for Maa, clothes for me, and all the papers.",
                 "Paa, bring out the hospital bag tonight."),
             day("So-ham.", "Think \"so\" as you breathe in, and \"ham\" as you breathe out.",
                 "Sit with this soft sound for 5 minutes.")
@@ -604,7 +666,7 @@ object BabyMessages {
             day("My first food is your milk.", "It is all I need for six months.",
                 "Ask who at the hospital can help you with breastfeeding."),
             day("Paa, guard her rest.", "Many people will want to visit.",
-                "Paa, keep today calm and quiet for Amma."),
+                "Paa, keep today calm and quiet for Maa."),
             day("You are ready.", "Not perfect. Ready. That is all I need.",
                 "Say it aloud: \"We can do this, together.\"")
         ),
@@ -625,7 +687,7 @@ object BabyMessages {
                 "Rest on your side whenever you feel tired today.")
         ),
         week( // 40
-            day("Any day now, Amma!", "Very few babies come on their exact date, so don't worry.",
+            day("Any day now, Maa!", "Very few babies come on their exact date, so don't worry.",
                 "Take a last photo with me in your belly."),
             day("A gentle walk.", "Only if you feel like it, and not alone.",
                 "Walk slowly for a few minutes with someone."),
@@ -636,7 +698,7 @@ object BabyMessages {
             day("Stay close to your doctor.", "If my date has passed, they will want to check on us.",
                 "Ask when your next check should be."),
             day("Paa, hold her hand.", "That helps more than any words.",
-                "Paa, tell Amma how proud you are of her."),
+                "Paa, tell Maa how proud you are of her."),
             day("One breath at a time.", "That is how we got here, and how we will meet.",
                 "Take 5 slow breaths with your hand on your belly.")
         )

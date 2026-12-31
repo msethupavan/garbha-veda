@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -64,6 +65,10 @@ private val FACE_LINE = Color(0xFF4A2A1A)
 private val CHEEK = Color(0xB3E0877D)
 private val WRAP = Color(0xFFE8A838)
 private val WRAP_EDGE = Color(0xFFFCE9C5)
+private val HEARTS = listOf(Offset(96f, 44f) to 1.1f, Offset(206f, 40f) to 1.3f, Offset(222f, 66f) to 0.8f)
+
+/** What baby does once the lotus has opened. */
+internal enum class BabyReaction { WAVE, SMILE, SLEEP }
 
 private class BabyPaths {
     val petal = parse("M0 0C-34 -26 -30 -84 0 -112C30 -84 34 -26 0 0Z")
@@ -74,18 +79,29 @@ private class BabyPaths {
     val curl = parse("M150 39C145 27 158 24 158 32")
     val eyes = parse("M132 74Q137 67 142 74M158 74Q163 67 168 74")
     val smile = parse("M140 85Q150 96 160 85")
+    val bigSmile = parse("M137 83Q150 102 163 83Z")
+    val sleepingEyes = parse("M132 71Q137 77 142 71M158 71Q163 77 168 71")
+    val sleepingMouth = parse("M145 87Q150 91 155 87")
+    val heart = parse("M0 7C-12 -1 -7 -10 0 -4C7 -10 12 -1 0 7Z")
+    val snore = parse("M190 48H200L190 60H200M207 26H221L207 42H221")
 
     private fun parse(data: String): Path = PathParser().parsePathString(data).toPath()
 }
 
 /**
- * A lotus bud that opens to show baby waving. Each change of [replay] opens it again. If it is
- * [open] from the start it is drawn still, so she does not see the same show on every visit.
+ * A lotus bud that opens to show baby, who then does [reaction]. Each change of [replay] opens it
+ * again. If it is [open] from the start it is drawn still, so the show is not repeated on every visit.
  *
  * Every movement ends by itself, and Android skips them when animations are turned off.
  */
 @Composable
-internal fun BabyLotus(open: Boolean, replay: Int, description: String, modifier: Modifier = Modifier) {
+internal fun BabyLotus(
+    open: Boolean,
+    reaction: BabyReaction,
+    replay: Int,
+    description: String,
+    modifier: Modifier = Modifier
+) {
     val paths = remember { BabyPaths() }
     val petals = remember { Animatable(if (open) 1f else 0f) }
     val baby = remember { Animatable(if (open) 1f else 0f) }
@@ -96,11 +112,7 @@ internal fun BabyLotus(open: Boolean, replay: Int, description: String, modifier
         if (!open) {
             petals.snapTo(0f)
             baby.snapTo(0f)
-            repeat(4) {
-                sway.animateTo(3f, tween(1100, easing = FastOutSlowInEasing))
-                sway.animateTo(-3f, tween(1100, easing = FastOutSlowInEasing))
-            }
-            sway.animateTo(0f, tween(700))
+            rock(sway, times = 4, millis = 1100)
             return@LaunchedEffect
         }
         if (replay == 0 && petals.value == 1f) return@LaunchedEffect
@@ -121,11 +133,17 @@ internal fun BabyLotus(open: Boolean, replay: Int, description: String, modifier
             }
             launch {
                 delay(1000)
-                repeat(3) {
-                    arm.animateTo(22f, tween(400, easing = FastOutSlowInEasing))
-                    arm.animateTo(-14f, tween(400, easing = FastOutSlowInEasing))
+                when (reaction) {
+                    BabyReaction.WAVE -> {
+                        repeat(3) {
+                            arm.animateTo(22f, tween(400, easing = FastOutSlowInEasing))
+                            arm.animateTo(-14f, tween(400, easing = FastOutSlowInEasing))
+                        }
+                        arm.animateTo(0f, tween(300))
+                    }
+                    BabyReaction.SMILE -> rock(sway, times = 2, millis = 500)
+                    BabyReaction.SLEEP -> rock(sway, times = 2, millis = 1300)
                 }
-                arm.animateTo(0f, tween(300))
             }
         }
     }
@@ -152,13 +170,21 @@ internal fun BabyLotus(open: Boolean, replay: Int, description: String, modifier
                         translate(0f, 64f * (1f - baby.value))
                         scale(0.5f + 0.5f * baby.value, 0.5f + 0.5f * baby.value, Offset(150f, 170f))
                     }) {
-                        drawBaby(paths, arm.value)
+                        drawBaby(paths, reaction, arm.value)
                     }
                 }
                 PETALS_IN_FRONT.forEach { drawPetal(it, paths.petal, petals.value) }
             }
         }
     }
+}
+
+private suspend fun rock(sway: Animatable<Float, AnimationVector1D>, times: Int, millis: Int) {
+    repeat(times) {
+        sway.animateTo(3f, tween(millis, easing = FastOutSlowInEasing))
+        sway.animateTo(-3f, tween(millis, easing = FastOutSlowInEasing))
+    }
+    sway.animateTo(0f, tween(millis))
 }
 
 private fun DrawScope.drawPetal(petal: Petal, path: Path, progress: Float) {
@@ -174,12 +200,14 @@ private fun DrawScope.drawPetal(petal: Petal, path: Path, progress: Float) {
     }
 }
 
-private fun DrawScope.drawBaby(paths: BabyPaths, armAngle: Float) {
+private fun DrawScope.drawBaby(paths: BabyPaths, reaction: BabyReaction, armAngle: Float) {
     fun line(width: Float) = Stroke(width = width, cap = StrokeCap.Round)
 
-    withTransform({ rotate(armAngle, SHOULDER) }) {
-        drawPath(paths.arm, SKIN_SHADE, style = line(13f))
-        drawCircle(SKIN_SHADE, 10f, Offset(213f, 92f))
+    if (reaction == BabyReaction.WAVE) {
+        withTransform({ rotate(armAngle, SHOULDER) }) {
+            drawPath(paths.arm, SKIN_SHADE, style = line(13f))
+            drawCircle(SKIN_SHADE, 10f, Offset(213f, 92f))
+        }
     }
     drawPath(paths.wrap, WRAP)
     drawPath(paths.wrapEdge, WRAP_EDGE, style = line(4f))
@@ -188,8 +216,29 @@ private fun DrawScope.drawBaby(paths: BabyPaths, armAngle: Float) {
     drawCircle(SKIN, 35f, Offset(150f, 72f))
     drawPath(paths.hair, HAIR)
     drawPath(paths.curl, HAIR, style = line(2.4f))
-    drawPath(paths.eyes, FACE_LINE, style = line(2.4f))
-    drawPath(paths.smile, FACE_LINE, style = line(2.4f))
+    when (reaction) {
+        BabyReaction.WAVE -> {
+            drawPath(paths.eyes, FACE_LINE, style = line(2.4f))
+            drawPath(paths.smile, FACE_LINE, style = line(2.4f))
+        }
+        BabyReaction.SMILE -> {
+            drawPath(paths.eyes, FACE_LINE, style = line(2.4f))
+            drawPath(paths.bigSmile, FACE_LINE)
+            HEARTS.forEach { (place, size) ->
+                withTransform({
+                    translate(place.x, place.y)
+                    scale(size, size, Offset.Zero)
+                }) {
+                    drawPath(paths.heart, PETAL_EDGE)
+                }
+            }
+        }
+        BabyReaction.SLEEP -> {
+            drawPath(paths.sleepingEyes, FACE_LINE, style = line(2.4f))
+            drawPath(paths.sleepingMouth, FACE_LINE, style = line(2.4f))
+            drawPath(paths.snore, PETAL_EDGE, style = line(2.4f))
+        }
+    }
     drawCircle(CHEEK, 5.5f, Offset(129f, 84f))
     drawCircle(CHEEK, 5.5f, Offset(171f, 84f))
 }

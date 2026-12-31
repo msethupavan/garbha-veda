@@ -78,6 +78,8 @@ service cloud.firestore {
              data.fatherName is string && data.fatherName.size() <= 50 &&
              (!('motherCalled' in data) || (data.motherCalled is string && data.motherCalled.size() <= 20)) &&
              (!('fatherCalled' in data) || (data.fatherCalled is string && data.fatherCalled.size() <= 20)) &&
+             (!('motherReadEpochDay' in data) || (data.motherReadEpochDay is int && data.motherReadEpochDay >= -1 && data.motherReadEpochDay <= 32000)) &&
+             (!('fatherReadEpochDay' in data) || (data.fatherReadEpochDay is int && data.fatherReadEpochDay >= -1 && data.fatherReadEpochDay <= 32000)) &&
              data.babyNickname is string && data.babyNickname.size() >= 1 && data.babyNickname.size() <= 40 &&
              data.dueDateEpochDay is int && data.dueDateEpochDay >= 18000 && data.dueDateEpochDay <= 32000 &&
              isValidInviteCode(data.inviteCode) &&
@@ -340,6 +342,7 @@ service cloud.firestore {
                            incoming().memberUids == existing().memberUids &&
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'motherName', 'fatherName', 'motherCalled', 'fatherCalled',
+                             'motherReadEpochDay', 'fatherReadEpochDay',
                              'babyNickname', 'dueDateEpochDay',
                              'latestBlessing', 'latestBlessingFrom', 'triviaScore',
                              'completedStoriesCount', 'screenFreeMinutesTotal', 'updatedAt'

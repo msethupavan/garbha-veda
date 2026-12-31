@@ -354,6 +354,15 @@ class GarbhaViewModel(
         }
     }
 
+    /** The card already shows it as done on this phone. This tells the other parent. */
+    fun markReadToBaby(role: ParentRole, epochDay: Long) {
+        val journey = currentJourney() ?: return
+        viewModelScope.launch {
+            repository.markReadToBaby(journey.id, role, epochDay)
+                .onFailure { _toastMessage.value = "Saved on this phone, but could not be shared with your partner." }
+        }
+    }
+
     fun updateParentNames(motherCalled: String, fatherCalled: String) {
         val journey = currentJourney() ?: return
         viewModelScope.launch {
