@@ -125,6 +125,7 @@ import com.example.ui.screens.PlaySanctuaryMode
 import com.example.ui.screens.SanctuaryPlayScreen
 import com.example.ui.screens.WisdomScreen
 import com.example.ui.screens.WisdomTab
+import com.example.ui.FitText
 import com.example.ui.theme.GarbhaVedaTheme
 import com.example.ui.viewmodel.GarbhaViewModel
 import com.example.ui.viewmodel.GuestGarbhaViewModel
@@ -767,6 +768,8 @@ private fun SanctuaryScaffoldShell(
     Box(modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 700.dp
+            // The bar shares its width equally, with 8.dp between tabs
+            val barLabelWidth = (maxWidth - 8.dp * (MainTab.entries.size - 1)) / MainTab.entries.size
 
             Row(modifier = Modifier.fillMaxSize()) {
                 if (useRail) {
@@ -885,7 +888,13 @@ private fun SanctuaryScaffoldShell(
                                                 contentDescription = tabLabel
                                             )
                                         },
-                                        label = { Text(tabLabel, maxLines = 1) },
+                                        label = {
+                                            FitText(
+                                                text = tabLabel,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxWidth = barLabelWidth
+                                            )
+                                        },
                                         modifier = Modifier.testTag("nav_bar_${tab.name.lowercase()}")
                                     )
                                 }

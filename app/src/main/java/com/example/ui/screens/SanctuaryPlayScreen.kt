@@ -17,6 +17,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -273,6 +275,7 @@ fun SanctuaryPlayScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EyesRestSanctuarySection(
     profile: UserProfile,
@@ -461,7 +464,7 @@ private fun EyesRestSanctuarySection(
             ) {
                 Text("Digital Detox & Eyes-Rest Session", style = MaterialTheme.typography.titleMedium)
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -472,9 +475,8 @@ private fun EyesRestSanctuarySection(
                                 haptics.softBlossomTap(profile.warmHapticsEnabled)
                                 onSelectMinutes(mins)
                             },
-                            label = { Text("$mins ${ext.minShort}") },
-                            enabled = !timerState.running,
-                            modifier = Modifier.weight(1f)
+                            label = { Text("$mins ${ext.minShort}", maxLines = 1, softWrap = false) },
+                            enabled = !timerState.running
                         )
                     }
                 }

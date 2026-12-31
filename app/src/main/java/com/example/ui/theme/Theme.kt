@@ -58,7 +58,16 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = NightText,
     surfaceVariant = NightTempleSurfaceVariant,
     onSurfaceVariant = NightMutedText,
+    // Any of these left out falls back to Material's cold blue-black
+    surfaceDim = NightTempleBg,
+    surfaceBright = NightContainerHighest,
+    surfaceContainerLowest = NightCard,
+    surfaceContainerLow = NightContainerLow,
+    surfaceContainer = NightContainer,
+    surfaceContainerHigh = NightContainerHigh,
+    surfaceContainerHighest = NightContainerHighest,
     outline = NightOutline,
+    outlineVariant = NightDivider,
     error = SoftError,
     onError = OnSoftError
 )

@@ -178,7 +178,7 @@ object AppStringsCatalog {
 
     private val EnglishStrings = AppStrings(
         navHome = "Journey",
-        navSanctuary = "Rest & Play",
+        navSanctuary = "Rest",
         navWisdom = "Wisdom",
         navCare = "Care",
         navNotes = "Notes",

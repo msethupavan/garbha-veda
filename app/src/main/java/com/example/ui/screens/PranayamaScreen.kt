@@ -13,9 +13,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,6 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,10 +81,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,6 +103,7 @@ import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalExtendedStrings
 import com.example.i18n.localizedLabel
+import com.example.ui.FitText
 import com.example.ui.theme.CalmWaterTeal
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.LotusPink
@@ -457,7 +465,7 @@ fun PranayamaScreen(
                                 PranayamaSessionStatus.COMPLETED -> "${completedCycles.coerceAtLeast(1)} mindful cycles complete"
                                 else -> "Cycle ${completedCycles + 1} • ${formatMmSs(remainingSessionSec)} left"
                             },
-                            isDarkOverlay = false,
+                            isDarkOverlay = MaterialTheme.colorScheme.background.luminance() < 0.5f,
                             modifier = Modifier
                                 .size(256.dp)
                                 .testTag("pranayama_visual_timer")
@@ -779,6 +787,10 @@ fun PranayamaScreen(
     }
 }
 
+// The widest text that stays inside the circle at its smallest size (256.dp timer)
+private const val CIRCLE_RADIUS_FRACTION = 0.46f
+private val CIRCLE_TEXT_WIDTH = 86.dp
+
 @Composable
 private fun PranayamaLotusVisualTimer(
     breathScale: Float,
@@ -807,183 +819,199 @@ private fun PranayamaLotusVisualTimer(
     val labelTextColor = if (isDarkOverlay) Color(0xFFF5ECE3) else MaterialTheme.colorScheme.onSurface
     val subTextColor = if (isDarkOverlay) Color(0xFFC9B9AB) else MaterialTheme.colorScheme.onSurfaceVariant
 
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val maxRadius = size.minDimension / 2f
+        Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val maxRadius = size.minDimension / 2f
 
-            // 1. Outer Session Progress Ring
-            val outerInset = 8.dp.toPx()
-            val outerArcSize = Size(size.width - outerInset * 2f, size.height - outerInset * 2f)
-            drawArc(
-                color = trackBgColor,
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(outerInset, outerInset),
-                size = outerArcSize,
-                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-            )
-            if (sessionFraction > 0.002f) {
+                // 1. Outer Session Progress Ring
+                val outerInset = 8.dp.toPx()
+                val outerArcSize = Size(size.width - outerInset * 2f, size.height - outerInset * 2f)
                 drawArc(
-                    color = secondaryColor,
+                    color = trackBgColor,
                     startAngle = -90f,
-                    sweepAngle = 360f * sessionFraction.coerceIn(0f, 1f),
+                    sweepAngle = 360f,
                     useCenter = false,
                     topLeft = Offset(outerInset, outerInset),
                     size = outerArcSize,
                     style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
                 )
-            }
+                if (sessionFraction > 0.002f) {
+                    drawArc(
+                        color = secondaryColor,
+                        startAngle = -90f,
+                        sweepAngle = 360f * sessionFraction.coerceIn(0f, 1f),
+                        useCenter = false,
+                        topLeft = Offset(outerInset, outerInset),
+                        size = outerArcSize,
+                        style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
 
-            // 2. Inner Breath-Phase Sweeping Timer Ring
-            val phaseInset = 22.dp.toPx()
-            val phaseArcSize = Size(size.width - phaseInset * 2f, size.height - phaseInset * 2f)
-            drawArc(
-                color = trackBgColor.copy(alpha = 0.55f),
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(phaseInset, phaseInset),
-                size = phaseArcSize,
-                style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round)
-            )
-            if (phaseFraction > 0.002f) {
-                val sweep = 360f * phaseFraction.coerceIn(0f, 1f)
+                // 2. Inner Breath-Phase Sweeping Timer Ring
+                val phaseInset = 22.dp.toPx()
+                val phaseArcSize = Size(size.width - phaseInset * 2f, size.height - phaseInset * 2f)
                 drawArc(
-                    color = accentPetalColor,
+                    color = trackBgColor.copy(alpha = 0.55f),
                     startAngle = -90f,
-                    sweepAngle = sweep,
+                    sweepAngle = 360f,
                     useCenter = false,
                     topLeft = Offset(phaseInset, phaseInset),
                     size = phaseArcSize,
                     style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round)
                 )
-                // Glowing tip bead tracking breath progress
-                val angleRad = ((-90f + sweep) * PI / 180.0)
-                val ringRadius = (size.minDimension - phaseInset * 2f) / 2f
-                val beadCenter = Offset(
-                    x = center.x + (cos(angleRad) * ringRadius).toFloat(),
-                    y = center.y + (sin(angleRad) * ringRadius).toFloat()
-                )
-                drawCircle(
-                    color = accentPetalColor.copy(alpha = 0.35f),
-                    radius = 9.dp.toPx(),
-                    center = beadCenter
-                )
-                drawCircle(
-                    color = accentPetalColor,
-                    radius = 4.5.dp.toPx(),
-                    center = beadCenter
-                )
-            }
-
-            // 3. Soft Breathing Aura Glow
-            val lotusMaxRadius = maxRadius - 36.dp.toPx()
-            val scaledRadius = lotusMaxRadius * breathScale.coerceIn(0.42f, 1.04f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        accentPetalColor.copy(alpha = if (isDarkOverlay) 0.30f else 0.24f),
-                        GoldenDiya.copy(alpha = if (isDarkOverlay) 0.14f else 0.12f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = scaledRadius * 1.18f
-                ),
-                radius = scaledRadius * 1.18f,
-                center = center
-            )
-
-            // 4. Bhramari Gentle Humming Resonance Ripples
-            if (phaseMotion == BreathMotion.HUMMING_EXHALE && phaseFraction > 0f) {
-                val wave1 = (phaseFraction * 2f) % 1f
-                val wave2 = ((phaseFraction * 2f) + 0.5f) % 1f
-                listOf(wave1, wave2).forEach { w ->
+                if (phaseFraction > 0.002f) {
+                    val sweep = 360f * phaseFraction.coerceIn(0f, 1f)
+                    drawArc(
+                        color = accentPetalColor,
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = Offset(phaseInset, phaseInset),
+                        size = phaseArcSize,
+                        style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    // Glowing tip bead tracking breath progress
+                    val angleRad = ((-90f + sweep) * PI / 180.0)
+                    val ringRadius = (size.minDimension - phaseInset * 2f) / 2f
+                    val beadCenter = Offset(
+                        x = center.x + (cos(angleRad) * ringRadius).toFloat(),
+                        y = center.y + (sin(angleRad) * ringRadius).toFloat()
+                    )
                     drawCircle(
-                        color = LotusPink.copy(alpha = (1f - w) * 0.45f),
-                        radius = scaledRadius * (0.75f + w * 0.48f),
+                        color = accentPetalColor.copy(alpha = 0.35f),
+                        radius = 9.dp.toPx(),
+                        center = beadCenter
+                    )
+                    drawCircle(
+                        color = accentPetalColor,
+                        radius = 4.5.dp.toPx(),
+                        center = beadCenter
+                    )
+                }
+
+                // 3. Soft Breathing Aura Glow
+                val lotusMaxRadius = maxRadius - 36.dp.toPx()
+                val scaledRadius = lotusMaxRadius * breathScale.coerceIn(0.42f, 1.04f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            accentPetalColor.copy(alpha = if (isDarkOverlay) 0.30f else 0.24f),
+                            GoldenDiya.copy(alpha = if (isDarkOverlay) 0.14f else 0.12f),
+                            Color.Transparent
+                        ),
                         center = center,
-                        style = Stroke(width = 2.dp.toPx())
+                        radius = scaledRadius * 1.18f
+                    ),
+                    radius = scaledRadius * 1.18f,
+                    center = center
+                )
+
+                // 4. Bhramari Gentle Humming Resonance Ripples
+                if (phaseMotion == BreathMotion.HUMMING_EXHALE && phaseFraction > 0f) {
+                    val wave1 = (phaseFraction * 2f) % 1f
+                    val wave2 = ((phaseFraction * 2f) + 0.5f) % 1f
+                    listOf(wave1, wave2).forEach { w ->
+                        drawCircle(
+                            color = LotusPink.copy(alpha = (1f - w) * 0.45f),
+                            radius = scaledRadius * (0.75f + w * 0.48f),
+                            center = center,
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+                }
+
+                // 5. 12-Petal Sacred Lotus Bloom Geometry
+                val petalCount = 12
+                val petalLength = scaledRadius * 0.94f
+                val petalWidth = scaledRadius * 0.34f
+                for (i in 0 until petalCount) {
+                    val degrees = i * (360f / petalCount) + (breathScale * 14f)
+                    rotate(degrees = degrees, pivot = center) {
+                        val petalPath = Path().apply {
+                            moveTo(center.x, center.y)
+                            cubicTo(
+                                center.x - petalWidth, center.y - petalLength * 0.45f,
+                                center.x - petalWidth * 0.55f, center.y - petalLength * 0.92f,
+                                center.x, center.y - petalLength
+                            )
+                            cubicTo(
+                                center.x + petalWidth * 0.55f, center.y - petalLength * 0.92f,
+                                center.x + petalWidth, center.y - petalLength * 0.45f,
+                                center.x, center.y
+                            )
+                            close()
+                        }
+                        val fillColor = if (i % 2 == 0) {
+                            accentPetalColor.copy(alpha = if (isDarkOverlay) 0.24f else 0.18f)
+                        } else {
+                            GoldenDiya.copy(alpha = if (isDarkOverlay) 0.20f else 0.16f)
+                        }
+                        drawPath(path = petalPath, color = fillColor)
+                        drawPath(
+                            path = petalPath,
+                            color = accentPetalColor.copy(alpha = if (isDarkOverlay) 0.35f else 0.28f),
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
+                }
+
+                // 6. Serene Core Medallion
+                drawCircle(
+                    color = if (isDarkOverlay) Color(0xFF211812).copy(alpha = 0.88f) else Color(0xFFFFFBF5).copy(alpha = 0.92f),
+                    radius = maxRadius * CIRCLE_RADIUS_FRACTION,
+                    center = center
+                )
+                drawCircle(
+                    color = primaryColor.copy(alpha = 0.32f),
+                    radius = maxRadius * CIRCLE_RADIUS_FRACTION,
+                    center = center,
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+            }
+
+            // The circle can't grow, so very large system text is held back inside it
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.1f))
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    FitText(
+                        text = phaseCountdownText,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 30.sp,
+                            lineHeight = 34.sp
+                        ),
+                        color = accentPetalColor,
+                        maxWidth = CIRCLE_TEXT_WIDTH
+                    )
+                    FitText(
+                        text = phaseLabel,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = labelTextColor,
+                        maxWidth = CIRCLE_TEXT_WIDTH,
+                        maxLines = 2
                     )
                 }
             }
-
-            // 5. 12-Petal Sacred Lotus Bloom Geometry
-            val petalCount = 12
-            val petalLength = scaledRadius * 0.94f
-            val petalWidth = scaledRadius * 0.34f
-            for (i in 0 until petalCount) {
-                val degrees = i * (360f / petalCount) + (breathScale * 14f)
-                rotate(degrees = degrees, pivot = center) {
-                    val petalPath = Path().apply {
-                        moveTo(center.x, center.y)
-                        cubicTo(
-                            center.x - petalWidth, center.y - petalLength * 0.45f,
-                            center.x - petalWidth * 0.55f, center.y - petalLength * 0.92f,
-                            center.x, center.y - petalLength
-                        )
-                        cubicTo(
-                            center.x + petalWidth * 0.55f, center.y - petalLength * 0.92f,
-                            center.x + petalWidth, center.y - petalLength * 0.45f,
-                            center.x, center.y
-                        )
-                        close()
-                    }
-                    val fillColor = if (i % 2 == 0) {
-                        accentPetalColor.copy(alpha = if (isDarkOverlay) 0.24f else 0.18f)
-                    } else {
-                        GoldenDiya.copy(alpha = if (isDarkOverlay) 0.20f else 0.16f)
-                    }
-                    drawPath(path = petalPath, color = fillColor)
-                    drawPath(
-                        path = petalPath,
-                        color = accentPetalColor.copy(alpha = if (isDarkOverlay) 0.35f else 0.28f),
-                        style = Stroke(width = 1.dp.toPx())
-                    )
-                }
-            }
-
-            // 6. Serene Core Medallion
-            drawCircle(
-                color = if (isDarkOverlay) Color(0xFF211812).copy(alpha = 0.88f) else Color(0xFFFFFBF5).copy(alpha = 0.92f),
-                radius = maxRadius * 0.42f,
-                center = center
-            )
-            drawCircle(
-                color = primaryColor.copy(alpha = 0.32f),
-                radius = maxRadius * 0.42f,
-                center = center,
-                style = Stroke(width = 1.5.dp.toPx())
-            )
         }
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.padding(horizontal = 24.dp)
-        ) {
-            Text(
-                text = phaseCountdownText,
-                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = accentPetalColor
-            )
-            Text(
-                text = phaseLabel,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = labelTextColor,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = cycleSubLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = subTextColor,
-                textAlign = TextAlign.Center
-            )
-        }
+        Text(
+            text = cycleSubLabel,
+            style = MaterialTheme.typography.bodySmall,
+            color = subTextColor,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -995,29 +1023,35 @@ private fun NostrilGuidanceRow(
     val leftActive = activeNostril == NostrilFocus.LEFT
     val rightActive = activeNostril == NostrilFocus.RIGHT
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         NostrilPill(
-            title = "Left Nostril (Ida)",
+            title = "Left Nostril\n(Ida)",
             active = leftActive,
             actionHint = if (leftActive) {
                 if (motion == BreathMotion.INHALE) "Inhale ↑" else "Exhale ↓"
             } else {
                 "Softly Rest"
             },
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         )
         NostrilPill(
-            title = "Right Nostril (Pingala)",
+            title = "Right Nostril\n(Pingala)",
             active = rightActive,
             actionHint = if (rightActive) {
                 if (motion == BreathMotion.INHALE) "Inhale ↑" else "Exhale ↓"
             } else {
                 "Softly Rest"
             },
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         )
     }
 }
@@ -1055,7 +1089,8 @@ private fun NostrilPill(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
             Text(
                 text = actionHint,

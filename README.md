@@ -24,7 +24,7 @@
 
 ## What it does
 
-The app has five tabs: Journey, Rest & Play, Wisdom, Care and Notes.
+The app has five tabs: Journey, Rest, Wisdom, Care and Notes.
 
 ### 🏠 Journey: today at a glance
 
@@ -32,7 +32,7 @@ The app has five tabs: Journey, Rest & Play, Wisdom, Care and Notes.
 - Today's tablets, water, sleep, mood and kicks in one card
 - The next doctor visit, and how baby is growing this week
 
-### 🪷 Rest & Play: relax and bond
+### 🪷 Rest: relax and bond
 
 - Three gentle bonding games: Lotus Breath, Vedic Mandala Raga and Twilight Diya Pond
 - Five breathing practices, including Anulom Vilom without holding the breath, and Bhramari
