@@ -93,6 +93,7 @@ import com.example.data.model.todayDateKey
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
 import com.example.i18n.localizedLabel
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.LotusPink
@@ -746,6 +747,7 @@ fun KickCounterScreen(
             } else {
                 items(kickSessions, key = { it.id }) { session ->
                     KickSessionHistoryCard(
+                        journey = journey,
                         session = session,
                         onDelete = {
                             haptics.softBlossomTap(profile.warmHapticsEnabled)
@@ -868,6 +870,7 @@ private fun KickWeeklyTrendChart(
 
 @Composable
 private fun KickSessionHistoryCard(
+    journey: PregnancyJourney,
     session: KickSession,
     onDelete: () -> Unit
 ) {
@@ -972,7 +975,7 @@ private fun KickSessionHistoryCard(
                 }
                 if (session.recordedByName.isNotBlank()) {
                     Text(
-                        text = "${ext.byPrefix} ${session.recordedByName}",
+                        text = "${ext.byPrefix} ${LocalParentNames.current.identityByName(session.recordedByName, journey)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

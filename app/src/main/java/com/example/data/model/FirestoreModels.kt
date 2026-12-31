@@ -15,7 +15,7 @@ import kotlin.math.min
 
 enum class ParentRole(val label: String, val sanskritTitle: String) {
     MOTHER("Mother", "Maa"),
-    FATHER("Father", "Pita");
+    FATHER("Father", "Paa");
 
     companion object {
         fun fromRaw(raw: String?): ParentRole =
@@ -101,9 +101,9 @@ enum class PartnerTaskCategory(val label: String) {
 }
 
 enum class TaskAssignee(val label: String, val shortLabel: String) {
-    BOTH("Together (Maa & Pita)", "Together"),
+    BOTH("Together (Maa & Paa)", "Together"),
     MOTHER("Mother (Maa)", "Maa"),
-    FATHER("Father (Pita)", "Pita");
+    FATHER("Father (Paa)", "Paa");
 
     companion object {
         fun fromRaw(raw: String?): TaskAssignee =
@@ -147,6 +147,9 @@ data class PregnancyJourney(
     val memberUids: List<String> = emptyList(),
     val motherName: String = "",
     val fatherName: String = "",
+    /** What the family calls each parent. Blank until they choose, so the usual names are used. */
+    val motherCalled: String = "",
+    val fatherCalled: String = "",
     val babyNickname: String = "Little Lotus",
     val dueDateEpochDay: Long = defaultDueDateEpochDay(),
     val inviteCode: String = "",

@@ -91,8 +91,8 @@ import com.example.data.model.formatTime12Hour
 import com.example.i18n.ExtendedStrings
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
 import com.example.i18n.localizedLabel
-import com.example.i18n.localizedTitle
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
@@ -502,8 +502,7 @@ private fun CoupleLiveSyncHeaderCard(
         label = "pulse_alpha"
     )
 
-    val motherLabel = journey.motherName.ifBlank { ext.roleMaa }
-    val fatherLabel = journey.fatherName.ifBlank { ext.rolePita }
+    val names = LocalParentNames.current
     val isLiveConnected = !isGuestMode && journey.partnerConnected()
 
     Card(
@@ -579,7 +578,7 @@ private fun CoupleLiveSyncHeaderCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "${ext.roleMaa}: $motherLabel",
+                            text = names.identity(ParentRole.MOTHER, journey.motherName),
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -591,7 +590,7 @@ private fun CoupleLiveSyncHeaderCard(
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = "${ext.rolePita}: $fatherLabel",
+                            text = names.identity(ParentRole.FATHER, journey.fatherName),
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1219,7 +1218,7 @@ private fun SharedMilestoneCheckCard(
                     )
                 } else if (milestone.authorName.isNotBlank()) {
                     Text(
-                        text = "${ext.writtenByPrefix} ${milestone.authorName} (${milestone.parsedAuthorRole().localizedTitle(ext)})",
+                        text = "${ext.writtenByPrefix} ${LocalParentNames.current.identity(milestone.parsedAuthorRole(), milestone.authorName)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1323,8 +1322,7 @@ private fun CompletedByBadge(
 ) {
     val ext = LocalExtendedStrings.current
     val label = if (completedByName.isNotBlank()) {
-        val roleTitle = if (completedByRole.isNotBlank()) ParentRole.fromRaw(completedByRole).localizedTitle(ext) else ""
-        if (roleTitle.isNotBlank()) "${ext.completedByPrefix} $roleTitle • $completedByName" else "${ext.completedByPrefix} $completedByName"
+        "${ext.completedByPrefix} ${LocalParentNames.current.identity(completedByRole, completedByName)}"
     } else {
         "$verb • ${ext.ownerBoth}"
     }
@@ -1525,7 +1523,7 @@ private fun AddSharedSyncItemDialog(
                         AddSharedItemType.DAILY_ROUTINE -> onAddDailyRoutine(trimmedTitle, routineHour, routineMinute, routineCategory)
                         AddSharedItemType.MILESTONE -> onAddMilestone(
                             trimmedTitle,
-                            note.trim().ifBlank { "Shared pregnancy milestone for Maa & Pita." },
+                            note.trim().ifBlank { "A milestone for us both." },
                             milestoneWeek,
                             milestoneCategory
                         )

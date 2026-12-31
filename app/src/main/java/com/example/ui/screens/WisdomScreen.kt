@@ -88,7 +88,9 @@ import com.example.data.model.todayDateKey
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
 import com.example.i18n.configureTtsLanguage
+import com.example.i18n.withParentNames
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.MantraAudioPlayer
 import com.example.wellness.WarmHapticEngine
@@ -340,6 +342,7 @@ private fun DharmaStoryReaderDialog(
     onMarkCompleted: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val names = LocalParentNames.current
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val appLanguage = LocalAppLanguage.current
@@ -483,7 +486,7 @@ private fun DharmaStoryReaderDialog(
                                 val fullScript = buildString {
                                     append(story.title).append(". ")
                                     story.paragraphs.forEach { append(it).append(" ") }
-                                    append(story.reflectionForBaby)
+                                    append(story.reflectionForBaby.withParentNames(names))
                                 }
                                 tts.speak(fullScript, TextToSpeech.QUEUE_FLUSH, null, story.id)
                                 isSpeaking = true
@@ -525,7 +528,7 @@ private fun DharmaStoryReaderDialog(
                                 color = MaterialTheme.colorScheme.secondary
                             )
                             Text(
-                                text = story.reflectionForBaby,
+                                text = story.reflectionForBaby.withParentNames(LocalParentNames.current),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -784,7 +787,7 @@ private fun WeekByWeekTriviaSection(
                     }
 
                     Text(
-                        text = question.question,
+                        text = question.question.withParentNames(LocalParentNames.current),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -843,13 +846,13 @@ private fun WeekByWeekTriviaSection(
                                     text = if (chosenOption == question.correctIndex) {
                                         "Wonderful! +10 Shared Points"
                                     } else {
-                                        "Good to Know for Maa & Pita"
+                                        "Good to Know for Maa & Paa".withParentNames(LocalParentNames.current)
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
-                                    text = question.explanation,
+                                    text = question.explanation.withParentNames(LocalParentNames.current),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
@@ -920,7 +923,7 @@ private fun TriviaCompletionCard(
     val strings = LocalAppStrings.current
     val ext = LocalExtendedStrings.current
     val praiseMessage = when {
-        correctCount == totalCount -> "Radiant wisdom! You answered every single question right — Maa and Pita are so well prepared."
+        correctCount == totalCount -> "Radiant wisdom! You answered every single question right — Maa and Paa are so well prepared.".withParentNames(LocalParentNames.current)
         correctCount >= (totalCount - 1) -> "Wonderful job today! You've mastered almost every essential takeaway in this set."
         correctCount >= (totalCount / 2) -> "Great progress! Every daily question builds calm confidence for your journey."
         else -> "Every question is a valuable lesson learned. Tap Retry anytime to lock in these key tips!"
@@ -1033,12 +1036,12 @@ private fun TriviaCompletionCard(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${q.topic}: ${q.options[q.correctIndex]}",
+                                    text = "${q.topic}: ${q.options[q.correctIndex]}".withParentNames(LocalParentNames.current),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = q.explanation,
+                                    text = q.explanation.withParentNames(LocalParentNames.current),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

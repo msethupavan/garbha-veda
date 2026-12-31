@@ -115,7 +115,7 @@ object GarbhaContentCatalog {
             babyHighlight = "Delicate bones in the inner ear are forming — baby will soon hear the warmth of your voice!",
             motherWellnessTip = "Begin sleeping comfortably on your left side with a supportive pillow.",
             garbhaSanskarPractice = "Hum a simple lullaby or Gayatri mantra softly at the same time each evening.",
-            partnerAction = "Speak close to the belly each evening — baby is learning to recognize Pita's voice too."
+            partnerAction = "Speak close to the belly each evening — baby is learning to recognize Paa's voice too."
         ),
         WeekGrowthInfo(
             week = 18,
@@ -565,9 +565,9 @@ object GarbhaContentCatalog {
             trimester = 2,
             weekRange = "Weeks 18–26",
             topic = "Partner Bonding",
-            question = "Why is it wonderful for Pita (father) to speak or read aloud softly near the belly in the evening?",
+            question = "Why is it wonderful for Paa (father) to speak or read aloud softly near the belly in the evening?",
             options = listOf(
-                "Lower-pitched voices carry clearly through amniotic fluid, helping baby recognize Pita's voice at birth",
+                "Lower-pitched voices carry clearly through amniotic fluid, helping baby recognize Paa's voice at birth",
                 "Only mother's voice can be heard inside the womb",
                 "It stops baby from sleeping",
                 "Baby can only hear loud alarms"
@@ -833,7 +833,7 @@ object GarbhaContentCatalog {
                 "Subhadra listened warmly, resting comfortably against soft cushions. Inside her womb, baby Abhimanyu absorbed every subtle nuance of his father's voice, his keen young mind awakening to rhythm, geometry, and focus.",
                 "Years later, Abhimanyu remembered the very wisdom he had first heard in his father's tender voice. In Garbha Sanskar, this story reminds both mother and father that speaking together with warmth, curiosity, and clarity nurtures an attentive, bright little soul."
             ),
-            reflectionForBaby = "Invite Pita to speak a few gentle words directly to baby tonight — tiny ears treasure both parents' voices."
+            reflectionForBaby = "Invite Paa to speak a few gentle words directly to baby tonight — tiny ears treasure both parents' voices."
         ),
         DharmaStory(
             id = "dhruva",

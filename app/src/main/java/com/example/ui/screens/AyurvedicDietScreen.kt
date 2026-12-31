@@ -65,6 +65,8 @@ import com.example.data.model.TrimesterDietPlan
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
+import com.example.i18n.withParentNames
 import com.example.wellness.WarmHapticEngine
 
 @Composable
@@ -280,13 +282,13 @@ fun AyurvedicDietScreen(
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "Together in the Kitchen (Pita's Role)",
+                                text = "Together in the Kitchen (Paa's Role)".withParentNames(LocalParentNames.current),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = plan.partnerKitchenTip,
+                                text = plan.partnerKitchenTip.withParentNames(LocalParentNames.current),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )

@@ -81,6 +81,8 @@ class GuestLocalStore(context: Context) {
             put("creatorUid", journey.creatorUid)
             put("motherName", journey.motherName)
             put("fatherName", journey.fatherName)
+            put("motherCalled", journey.motherCalled)
+            put("fatherCalled", journey.fatherCalled)
             put("babyNickname", journey.babyNickname)
             put("dueDateEpochDay", journey.dueDateEpochDay)
             put("inviteCode", journey.inviteCode)
@@ -103,6 +105,8 @@ class GuestLocalStore(context: Context) {
                 memberUids = listOf("guest"),
                 motherName = obj.optString("motherName", "Maa (Guest)"),
                 fatherName = obj.optString("fatherName", ""),
+                motherCalled = obj.optString("motherCalled", ""),
+                fatherCalled = obj.optString("fatherCalled", ""),
                 babyNickname = obj.optString("babyNickname", "Little Lotus"),
                 dueDateEpochDay = obj.optLong("dueDateEpochDay", defaultDueDateEpochDay()),
                 inviteCode = obj.optString("inviteCode", "GUEST"),

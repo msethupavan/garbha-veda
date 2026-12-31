@@ -24,6 +24,7 @@ import com.example.data.model.UserProfile
 import com.example.data.model.dateKeyOf
 import com.example.data.model.defaultDueDateEpochDay
 import com.example.data.model.todayDateKey
+import com.example.i18n.MAX_PARENT_NAME
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -177,6 +178,15 @@ class GuestGarbhaViewModel(
         _journey.value = updated
         store?.saveJourney(updated)
         _toastMessage.value = "Baby age & details updated."
+    }
+
+    fun updateParentNames(motherCalled: String, fatherCalled: String) {
+        val updated = _journey.value.copy(
+            motherCalled = motherCalled.trim().take(MAX_PARENT_NAME),
+            fatherCalled = fatherCalled.trim().take(MAX_PARENT_NAME)
+        )
+        _journey.value = updated
+        store?.saveJourney(updated)
     }
 
     fun updateCalmPreferences(soundEnabled: Boolean, hapticsEnabled: Boolean, screenFreeGoal: Long) {
@@ -728,7 +738,7 @@ class GuestGarbhaViewModel(
             PartnerCareTask(
                 id = "g_pt_1",
                 journeyId = "guest_local",
-                title = "Soak 5 almonds & raisins overnight for Maa",
+                title = "Soak 5 almonds & raisins overnight",
                 category = PartnerTaskCategory.DAILY_CARE.name,
                 note = "A gentle daily nourishment gesture",
                 completed = false
@@ -752,7 +762,7 @@ class GuestGarbhaViewModel(
             PartnerCareTask(
                 id = "g_pt_4",
                 journeyId = "guest_local",
-                title = "Pack Maa's soft cotton gowns & slip-on slippers",
+                title = "Pack soft cotton gowns & slip-on slippers",
                 category = PartnerTaskCategory.HOSPITAL_BAG.name,
                 note = "Ready in advance for stress-free arrival",
                 completed = false
@@ -770,7 +780,7 @@ class GuestGarbhaViewModel(
                 journeyId = "guest_local",
                 title = "Whisper a loving blessing to baby tonight",
                 category = PartnerTaskCategory.SURPRISE.name,
-                note = "Baby recognizes Pita's soothing voice",
+                note = "Baby recognizes your soothing voice",
                 completed = false,
                 assignee = TaskAssignee.FATHER.name
             )
@@ -785,7 +795,7 @@ class GuestGarbhaViewModel(
                 pregnancyWeek = 8L,
                 category = MilestoneCategory.SCAN.name,
                 authorUid = "guest",
-                authorName = "Maa & Pita",
+                authorName = "Maa & Paa",
                 authorRole = ParentRole.MOTHER.name,
                 completed = false
             ),
@@ -797,7 +807,7 @@ class GuestGarbhaViewModel(
                 pregnancyWeek = 20L,
                 category = MilestoneCategory.FIRST_KICK.name,
                 authorUid = "guest",
-                authorName = "Maa & Pita",
+                authorName = "Maa & Paa",
                 authorRole = ParentRole.MOTHER.name,
                 completed = false
             ),
@@ -809,7 +819,7 @@ class GuestGarbhaViewModel(
                 pregnancyWeek = 20L,
                 category = MilestoneCategory.SCAN.name,
                 authorUid = "guest",
-                authorName = "Maa & Pita",
+                authorName = "Maa & Paa",
                 authorRole = ParentRole.MOTHER.name,
                 completed = false
             ),
@@ -821,7 +831,7 @@ class GuestGarbhaViewModel(
                 pregnancyWeek = 34L,
                 category = MilestoneCategory.PARTNER.name,
                 authorUid = "guest",
-                authorName = "Maa & Pita",
+                authorName = "Maa & Paa",
                 authorRole = ParentRole.FATHER.name,
                 completed = false
             )

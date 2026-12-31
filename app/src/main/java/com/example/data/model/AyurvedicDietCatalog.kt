@@ -176,7 +176,7 @@ object AyurvedicDietCatalog {
                     reason = "Even natural herbs can be potent in early pregnancy — always check with your OB-GYN first."
                 )
             ),
-            partnerKitchenTip = "Pita can soak 5 almonds + 6 black raisins each night and keep fresh tender coconut or peeled fruit ready for mid-morning — zero effort for Maa when nausea hits."
+            partnerKitchenTip = "Paa can soak 5 almonds + 6 black raisins each night and keep fresh tender coconut or peeled fruit ready for mid-morning — zero effort for Maa when nausea hits."
         ),
 
         TrimesterDietPlan(
@@ -306,7 +306,7 @@ object AyurvedicDietCatalog {
                     reason = "Stick to freshly washed home produce and freshly prepared meals."
                 )
             ),
-            partnerKitchenTip = "Pita can prepare a soothing warm glass of 2-strand saffron cardamom milk after dinner and remind Maa to space her Calcium and Iron tablets 2 hours apart."
+            partnerKitchenTip = "Paa can prepare a soothing warm glass of 2-strand saffron cardamom milk after dinner and remind Maa to space her Calcium and Iron tablets 2 hours apart."
         ),
 
         TrimesterDietPlan(
@@ -436,7 +436,7 @@ object AyurvedicDietCatalog {
                     reason = "Pair carbs with protein/fiber and follow your dietitian's blood-sugar meal plan."
                 )
             ),
-            partnerKitchenTip = "Pita can take over early dinner prep (warm soupy khichdi or dal-roti by 7:30 PM) and keep soaked coriander water & healthy bedside snacks stocked for Maa."
+            partnerKitchenTip = "Paa can take over early dinner prep (warm soupy khichdi or dal-roti by 7:30 PM) and keep soaked coriander water & healthy bedside snacks stocked for Maa."
         )
     )
 

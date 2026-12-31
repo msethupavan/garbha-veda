@@ -110,6 +110,9 @@ import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
+import com.example.i18n.ParentNames
+import com.example.i18n.withParentNames
 import com.example.ui.CareData
 import com.example.ui.LoadProblemScreen
 import com.example.ui.LoadStatus
@@ -293,60 +296,63 @@ private fun GuestSanctuaryShell(
     val timerState by guestVm.sanctuaryTimer.collectAsStateWithLifecycle()
     val toastMessage by guestVm.toastMessage.collectAsStateWithLifecycle()
 
-    SanctuaryScaffoldShell(
-        profile = profile,
-        journey = journey,
-        healthLogs = healthLogs,
-        kickSessions = kickSessions,
-        tablets = tablets,
-        partnerTasks = partnerTasks,
-        reminders = reminders,
-        appointments = appointments,
-        milestones = milestones,
-        timerState = timerState,
-        toastMessage = toastMessage,
-        isGuestMode = true,
-        onClearToast = guestVm::clearToast,
-        onPostToast = guestVm::postToast,
-        onAdjustWater = guestVm::adjustWater,
-        onSelectMood = guestVm::selectMood,
-        onUpdateVitals = guestVm::updateVitals,
-        onAddToDay = guestVm::addToDay,
-        onSendBlessing = guestVm::sendPartnerBlessing,
-        onSelectMinutes = guestVm::selectSanctuaryMinutes,
-        onSetActiveSound = guestVm::setActiveSoundState,
-        onStartSanctuary = guestVm::startSanctuarySession,
-        onStopSanctuary = guestVm::stopSanctuarySession,
-        onToggleBreathHaptics = guestVm::setBreathHapticsActive,
-        onLogCalmMinutes = guestVm::logScreenFreeMinutes,
-        onTriviaCorrect = guestVm::recordTriviaPoint,
-        onStoryCompleted = guestVm::recordStoryCompleted,
-        onAddTablet = guestVm::addTablet,
-        onUpdateTablet = guestVm::updateTablet,
-        onToggleTabletTaken = guestVm::toggleTabletTaken,
-        onToggleTabletReminder = guestVm::toggleTabletReminder,
-        onDeleteTablet = guestVm::deleteTablet,
-        onAddPartnerTask = guestVm::addPartnerTask,
-        onTogglePartnerTask = guestVm::togglePartnerTask,
-        onDeletePartnerTask = guestVm::deletePartnerTask,
-        onSaveKickSession = guestVm::saveKickSession,
-        onDeleteKickSession = guestVm::deleteKickSession,
-        onAddReminder = guestVm::addReminder,
-        onToggleReminderDone = guestVm::toggleReminderDone,
-        onToggleReminderEnabled = guestVm::toggleReminderEnabled,
-        onDeleteReminder = guestVm::deleteReminder,
-        onAddAppointment = guestVm::addAppointment,
-        onToggleAppointmentDone = guestVm::toggleAppointmentDone,
-        onDeleteAppointment = guestVm::deleteAppointment,
-        onAddMilestone = guestVm::addMilestone,
-        onToggleMilestoneDone = guestVm::toggleMilestoneDone,
-        onDeleteMilestone = guestVm::deleteMilestone,
-        onUpdateCalmPreferences = guestVm::updateCalmPreferences,
-        onUpdateJourneyInfo = guestVm::updateJourneyInfo,
-        onSelectLanguage = onSelectLanguage,
-        onResetGuestData = guestVm::resetLocalGuestData,
-        onSignOutOrExitGuest = onExitGuestForSignIn
-    )
+    WithParentNames(journey) {
+        SanctuaryScaffoldShell(
+            profile = profile,
+            journey = journey,
+            healthLogs = healthLogs,
+            kickSessions = kickSessions,
+            tablets = tablets,
+            partnerTasks = partnerTasks,
+            reminders = reminders,
+            appointments = appointments,
+            milestones = milestones,
+            timerState = timerState,
+            toastMessage = toastMessage,
+            isGuestMode = true,
+            onClearToast = guestVm::clearToast,
+            onPostToast = guestVm::postToast,
+            onAdjustWater = guestVm::adjustWater,
+            onSelectMood = guestVm::selectMood,
+            onUpdateVitals = guestVm::updateVitals,
+            onAddToDay = guestVm::addToDay,
+            onSendBlessing = guestVm::sendPartnerBlessing,
+            onSelectMinutes = guestVm::selectSanctuaryMinutes,
+            onSetActiveSound = guestVm::setActiveSoundState,
+            onStartSanctuary = guestVm::startSanctuarySession,
+            onStopSanctuary = guestVm::stopSanctuarySession,
+            onToggleBreathHaptics = guestVm::setBreathHapticsActive,
+            onLogCalmMinutes = guestVm::logScreenFreeMinutes,
+            onTriviaCorrect = guestVm::recordTriviaPoint,
+            onStoryCompleted = guestVm::recordStoryCompleted,
+            onAddTablet = guestVm::addTablet,
+            onUpdateTablet = guestVm::updateTablet,
+            onToggleTabletTaken = guestVm::toggleTabletTaken,
+            onToggleTabletReminder = guestVm::toggleTabletReminder,
+            onDeleteTablet = guestVm::deleteTablet,
+            onAddPartnerTask = guestVm::addPartnerTask,
+            onTogglePartnerTask = guestVm::togglePartnerTask,
+            onDeletePartnerTask = guestVm::deletePartnerTask,
+            onSaveKickSession = guestVm::saveKickSession,
+            onDeleteKickSession = guestVm::deleteKickSession,
+            onAddReminder = guestVm::addReminder,
+            onToggleReminderDone = guestVm::toggleReminderDone,
+            onToggleReminderEnabled = guestVm::toggleReminderEnabled,
+            onDeleteReminder = guestVm::deleteReminder,
+            onAddAppointment = guestVm::addAppointment,
+            onToggleAppointmentDone = guestVm::toggleAppointmentDone,
+            onDeleteAppointment = guestVm::deleteAppointment,
+            onAddMilestone = guestVm::addMilestone,
+            onToggleMilestoneDone = guestVm::toggleMilestoneDone,
+            onDeleteMilestone = guestVm::deleteMilestone,
+            onUpdateCalmPreferences = guestVm::updateCalmPreferences,
+            onUpdateJourneyInfo = guestVm::updateJourneyInfo,
+            onUpdateParentNames = guestVm::updateParentNames,
+            onSelectLanguage = onSelectLanguage,
+            onResetGuestData = guestVm::resetLocalGuestData,
+            onSignOutOrExitGuest = onExitGuestForSignIn
+        )
+    }
 }
 
 @Composable
@@ -442,61 +448,64 @@ private fun AuthenticatedSanctuaryShell(
                         failed = listStates.filterValues { it is UiState.Error }.keys
                     )
 
-                    SanctuaryScaffoldShell(
-                        profile = profile,
-                        journey = journey,
-                        healthLogs = healthLogs,
-                        kickSessions = kickSessions,
-                        tablets = tablets,
-                        partnerTasks = partnerTasks,
-                        reminders = reminders,
-                        appointments = appointments,
-                        milestones = milestones,
-                        timerState = timerState,
-                        toastMessage = toastMessage,
-                        isGuestMode = false,
-                        loadStatus = loadStatus,
-                        onRetryLoading = viewModel::retryLoading,
-                        onClearToast = viewModel::clearToast,
-                        onPostToast = viewModel::postToast,
-                        onAdjustWater = viewModel::adjustWater,
-                        onSelectMood = viewModel::selectMood,
-                        onUpdateVitals = viewModel::updateVitals,
-                        onAddToDay = viewModel::addToDay,
-                        onSendBlessing = viewModel::sendPartnerBlessing,
-                        onSelectMinutes = viewModel::selectSanctuaryMinutes,
-                        onSetActiveSound = viewModel::setActiveSoundState,
-                        onStartSanctuary = viewModel::startSanctuarySession,
-                        onStopSanctuary = viewModel::stopSanctuarySession,
-                        onToggleBreathHaptics = viewModel::setBreathHapticsActive,
-                        onLogCalmMinutes = viewModel::logScreenFreeMinutes,
-                        onTriviaCorrect = viewModel::recordTriviaPoint,
-                        onStoryCompleted = viewModel::recordStoryCompleted,
-                        onAddTablet = viewModel::addTablet,
-                        onUpdateTablet = viewModel::updateTablet,
-                        onToggleTabletTaken = viewModel::toggleTabletTaken,
-                        onToggleTabletReminder = viewModel::toggleTabletReminder,
-                        onDeleteTablet = viewModel::deleteTablet,
-                        onAddPartnerTask = viewModel::addPartnerTask,
-                        onTogglePartnerTask = viewModel::togglePartnerTask,
-                        onDeletePartnerTask = viewModel::deletePartnerTask,
-                        onSaveKickSession = viewModel::saveKickSession,
-                        onDeleteKickSession = viewModel::deleteKickSession,
-                        onAddReminder = viewModel::addReminder,
-                        onToggleReminderDone = viewModel::toggleReminderDone,
-                        onToggleReminderEnabled = viewModel::toggleReminderEnabled,
-                        onDeleteReminder = viewModel::deleteReminder,
-                        onAddAppointment = viewModel::addAppointment,
-                        onToggleAppointmentDone = viewModel::toggleAppointmentDone,
-                        onDeleteAppointment = viewModel::deleteAppointment,
-                        onAddMilestone = viewModel::addMilestone,
-                        onToggleMilestoneDone = viewModel::toggleMilestoneDone,
-                        onDeleteMilestone = viewModel::deleteMilestone,
-                        onUpdateCalmPreferences = viewModel::updateCalmPreferences,
-                        onUpdateJourneyInfo = viewModel::updateJourneyInfo,
-                        onSelectLanguage = onSelectLanguage,
-                        onSignOutOrExitGuest = ::handleSignOut
-                    )
+                    WithParentNames(journey) {
+                        SanctuaryScaffoldShell(
+                            profile = profile,
+                            journey = journey,
+                            healthLogs = healthLogs,
+                            kickSessions = kickSessions,
+                            tablets = tablets,
+                            partnerTasks = partnerTasks,
+                            reminders = reminders,
+                            appointments = appointments,
+                            milestones = milestones,
+                            timerState = timerState,
+                            toastMessage = toastMessage,
+                            isGuestMode = false,
+                            loadStatus = loadStatus,
+                            onRetryLoading = viewModel::retryLoading,
+                            onClearToast = viewModel::clearToast,
+                            onPostToast = viewModel::postToast,
+                            onAdjustWater = viewModel::adjustWater,
+                            onSelectMood = viewModel::selectMood,
+                            onUpdateVitals = viewModel::updateVitals,
+                            onAddToDay = viewModel::addToDay,
+                            onSendBlessing = viewModel::sendPartnerBlessing,
+                            onSelectMinutes = viewModel::selectSanctuaryMinutes,
+                            onSetActiveSound = viewModel::setActiveSoundState,
+                            onStartSanctuary = viewModel::startSanctuarySession,
+                            onStopSanctuary = viewModel::stopSanctuarySession,
+                            onToggleBreathHaptics = viewModel::setBreathHapticsActive,
+                            onLogCalmMinutes = viewModel::logScreenFreeMinutes,
+                            onTriviaCorrect = viewModel::recordTriviaPoint,
+                            onStoryCompleted = viewModel::recordStoryCompleted,
+                            onAddTablet = viewModel::addTablet,
+                            onUpdateTablet = viewModel::updateTablet,
+                            onToggleTabletTaken = viewModel::toggleTabletTaken,
+                            onToggleTabletReminder = viewModel::toggleTabletReminder,
+                            onDeleteTablet = viewModel::deleteTablet,
+                            onAddPartnerTask = viewModel::addPartnerTask,
+                            onTogglePartnerTask = viewModel::togglePartnerTask,
+                            onDeletePartnerTask = viewModel::deletePartnerTask,
+                            onSaveKickSession = viewModel::saveKickSession,
+                            onDeleteKickSession = viewModel::deleteKickSession,
+                            onAddReminder = viewModel::addReminder,
+                            onToggleReminderDone = viewModel::toggleReminderDone,
+                            onToggleReminderEnabled = viewModel::toggleReminderEnabled,
+                            onDeleteReminder = viewModel::deleteReminder,
+                            onAddAppointment = viewModel::addAppointment,
+                            onToggleAppointmentDone = viewModel::toggleAppointmentDone,
+                            onDeleteAppointment = viewModel::deleteAppointment,
+                            onAddMilestone = viewModel::addMilestone,
+                            onToggleMilestoneDone = viewModel::toggleMilestoneDone,
+                            onDeleteMilestone = viewModel::deleteMilestone,
+                            onUpdateCalmPreferences = viewModel::updateCalmPreferences,
+                            onUpdateJourneyInfo = viewModel::updateJourneyInfo,
+                            onUpdateParentNames = viewModel::updateParentNames,
+                            onSelectLanguage = onSelectLanguage,
+                            onSignOutOrExitGuest = ::handleSignOut
+                        )
+                    }
                 }
             }
         }
@@ -517,6 +526,21 @@ private fun careAlarms(reminder: CareReminder): List<CalmAlarm> =
             minuteOfHour = reminder.minuteOfHour.toInt()
         )
     }
+
+/** Everything inside uses the names this family has chosen for the two parents. */
+@Composable
+private fun WithParentNames(journey: PregnancyJourney, content: @Composable () -> Unit) {
+    val language = LocalAppLanguage.current
+    val strings = LocalAppStrings.current
+    val ext = LocalExtendedStrings.current
+    val names = remember(journey.motherCalled, journey.fatherCalled, ext) { ParentNames.of(journey, ext) }
+    CompositionLocalProvider(
+        LocalParentNames provides names,
+        LocalAppStrings provides remember(names, strings) { strings.withParentNames(language, journey, names) },
+        LocalExtendedStrings provides remember(names, ext) { ext.withParentNames(language, journey, names) },
+        content = content
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -572,6 +596,7 @@ private fun SanctuaryScaffoldShell(
     onDeleteMilestone: (String) -> Unit,
     onUpdateCalmPreferences: (Boolean, Boolean, Long) -> Unit,
     onUpdateJourneyInfo: (String, Long) -> Unit,
+    onUpdateParentNames: (String, String) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onResetGuestData: (() -> Unit)? = null,
     onSignOutOrExitGuest: () -> Unit
@@ -1087,6 +1112,7 @@ private fun SanctuaryScaffoldShell(
                     onUpdateCalmPreferences(sound, pulses, goal)
                 },
                 onUpdateJourneyInfo = onUpdateJourneyInfo,
+                onUpdateParentNames = onUpdateParentNames,
                 onSelectLanguage = onSelectLanguage,
                 onResetGuestData = onResetGuestData?.let { reset ->
                     {

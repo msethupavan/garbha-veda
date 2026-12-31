@@ -83,6 +83,7 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
 import com.example.i18n.localizedLabel
 import com.example.ui.theme.GoldenDiya
 import com.example.ui.theme.NightTempleBg
@@ -254,7 +255,7 @@ fun MantrasAudioScreen(
                                             }
                                             "$repLabel • ${formatAudioMillis(playbackState.currentPositionMs)} / ${formatAudioMillis(playbackState.durationMs)}"
                                         } else {
-                                            "${activeMantra.sourceLabel()} • ${activeMantra.durationLabel} • For Maa & ${journey.babyNickname}"
+                                            "${activeMantra.sourceLabel()} • ${activeMantra.durationLabel} • For ${LocalParentNames.current.motherInEnglish} & ${journey.babyNickname}"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)

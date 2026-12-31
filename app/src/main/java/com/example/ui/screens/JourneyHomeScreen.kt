@@ -96,6 +96,8 @@ import com.example.data.model.whenText
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
+import com.example.i18n.withParentNames
 import com.example.ui.CareData
 import com.example.ui.LoadProblemCard
 import com.example.ui.LoadStatus
@@ -301,7 +303,7 @@ fun JourneyHomeScreen(
                 }
             }
 
-            // 8. Together with Pita
+            // 8. Together
             item {
                 TogetherCard(
                     journey = journey,
@@ -389,7 +391,9 @@ private fun HeroJourneyCard(
     val daysLeft = journey.daysUntilDue()
     val partnerSummary = when {
         isGuestMode -> ext.connectPartner
-        journey.partnerConnected() -> "${journey.motherName.ifBlank { ext.roleMaa }} & ${journey.fatherName.ifBlank { ext.rolePita }}"
+        journey.partnerConnected() -> LocalParentNames.current.let { names ->
+            "${names.identity(ParentRole.MOTHER, journey.motherName)} & ${names.identity(ParentRole.FATHER, journey.fatherName)}"
+        }
         else -> "${ext.connectPartner} • ${journey.inviteCode}"
     }
     val ageTitle = if (actualDaysIntoWeek > 0) {
@@ -530,7 +534,7 @@ private fun TogetherCard(
         ) {
             if (journey.latestBlessing.isNotBlank()) {
                 Text(
-                    text = listOf(journey.latestBlessingFrom, journey.latestBlessing)
+                    text = listOf(LocalParentNames.current.identityByName(journey.latestBlessingFrom, journey), journey.latestBlessing)
                         .filter { it.isNotBlank() }
                         .joinToString(": "),
                     style = MaterialTheme.typography.bodyLarge
@@ -601,7 +605,7 @@ private fun WeekGrowthCard(
             if (showRitual) {
                 Text(growth.garbhaSanskarPractice, style = MaterialTheme.typography.bodyMedium)
                 Text("Together (Partner Tip)", style = MaterialTheme.typography.titleSmall)
-                Text(growth.partnerAction, style = MaterialTheme.typography.bodyMedium)
+                Text(growth.partnerAction.withParentNames(LocalParentNames.current), style = MaterialTheme.typography.bodyMedium)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
@@ -640,6 +644,7 @@ private fun PartnerConnectionDialog(
     onDismiss: () -> Unit
 ) {
     val ext = LocalExtendedStrings.current
+    val names = LocalParentNames.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(ext.connectPartner, style = MaterialTheme.typography.headlineSmall) },
@@ -653,7 +658,7 @@ private fun PartnerConnectionDialog(
                 } else {
                     if (journey.partnerConnected()) {
                         Text(
-                            text = "Your sanctuary is lovingly connected! Both ${journey.motherName.ifBlank { "Mother" }} and ${journey.fatherName.ifBlank { "Father" }} see baby growth, health logs, appointments, and milestone letters live.",
+                            text = "Your sanctuary is lovingly connected! Both ${names.identity(ParentRole.MOTHER, journey.motherName)} and ${names.identity(ParentRole.FATHER, journey.fatherName)} see baby growth, health logs, appointments, and milestone letters live.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     } else {

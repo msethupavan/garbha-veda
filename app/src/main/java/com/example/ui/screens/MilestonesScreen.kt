@@ -57,8 +57,9 @@ import com.example.data.model.PregnancyJourney
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
 import com.example.i18n.localizedLabel
-import com.example.i18n.localizedTitle
+import com.example.i18n.withParentNames
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
@@ -328,15 +329,14 @@ private fun MilestoneTimelineCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "${ext.writtenByPrefix} ${note.authorName} (${note.parsedAuthorRole().localizedTitle(ext)})",
+                        text = "${ext.writtenByPrefix} ${LocalParentNames.current.identity(note.parsedAuthorRole(), note.authorName)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (note.completed) {
                     val celebLabel = if (note.completedByName.isNotBlank()) {
-                        val roleTitle = if (note.completedByRole.isNotBlank()) ParentRole.fromRaw(note.completedByRole).localizedTitle(ext) else ""
-                        if (roleTitle.isNotBlank()) "${ext.done} • $roleTitle" else ext.done
+                        "${ext.done} • ${LocalParentNames.current.identity(note.completedByRole, note.completedByName)}"
                     } else ext.done
                     Surface(
                         color = MaterialTheme.colorScheme.secondary,
@@ -369,7 +369,8 @@ private fun AddMilestoneDialog(
 
     val prompts = listOf(
         "First Little Flutter!" to "Today I felt your gentle flutter for the first time and smiled with tears of joy.",
-        "Letter to Our Little Lotus" to "Dear baby, both Maa and Pita are counting down the calm days until we hold you."
+        "Letter to Our Little Lotus" to "Dear baby, both Maa and Paa are counting down the calm days until we hold you."
+            .withParentNames(LocalParentNames.current)
     )
 
     AlertDialog(

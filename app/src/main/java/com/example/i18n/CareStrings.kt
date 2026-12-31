@@ -89,7 +89,11 @@ data class CareStrings(
     val babyMorningDesc: String,
     val babyReminderTitle: String,
     val babyReminderBody: String,
-    val allowNotifications: String
+    val allowNotifications: String,
+    val familyNames: String,
+    val familyNamesDesc: String,
+    val forMother: String,
+    val forFather: String
 )
 
 object CareStringsCatalog {
@@ -165,7 +169,7 @@ object CareStringsCatalog {
         babyMessageBody = "There is a new one every day",
         openMessage = "Open today's message",
         tryToday = "Try this today",
-        shareWithPita = "Share with Pita",
+        shareWithPita = "Share with Paa",
         share = "Share",
         sayHiAgain = "Say hi again",
         tomorrow = "Tomorrow: %s",
@@ -174,7 +178,7 @@ object CareStringsCatalog {
         topicEating = "something good to eat",
         topicBonding = "time for you and me",
         topicCheckup = "something to ask the doctor",
-        topicPita = "a message for Pita",
+        topicPita = "a message for Paa",
         topicCalm = "a calm moment",
         babyMessageNote = "General tips only. Your doctor's advice comes first.",
         closedLotus = "A closed lotus bud",
@@ -185,7 +189,11 @@ object CareStringsCatalog {
         babyMorningDesc = "At about 9 in the morning",
         babyReminderTitle = "Good morning, Amma",
         babyReminderBody = "I have something to tell you today.",
-        allowNotifications = "Allow notifications for Garbha Veda in your phone's settings."
+        allowNotifications = "Allow notifications for Garbha Veda in your phone's settings.",
+        familyNames = "What your family says",
+        familyNamesDesc = "The names used across the app, on both phones. Leave one empty to use the usual name.",
+        forMother = "For the mother",
+        forFather = "For the father"
     )
 
     private val Hindi = CareStrings(
@@ -251,7 +259,7 @@ object CareStringsCatalog {
         babyMessageBody = "हर दिन एक नया संदेश",
         openMessage = "आज का संदेश खोलें",
         tryToday = "आज यह करके देखें",
-        shareWithPita = "पिता के साथ साझा करें",
+        shareWithPita = "पापा के साथ साझा करें",
         share = "साझा करें",
         sayHiAgain = "फिर से नमस्ते",
         tomorrow = "कल: %s",
@@ -260,7 +268,7 @@ object CareStringsCatalog {
         topicEating = "कुछ अच्छा खाने के लिए",
         topicBonding = "आपका और मेरा समय",
         topicCheckup = "डॉक्टर से पूछने की एक बात",
-        topicPita = "पिता के लिए संदेश",
+        topicPita = "पापा के लिए संदेश",
         topicCalm = "सुकून का पल",
         babyMessageNote = "ये सामान्य सुझाव हैं। डॉक्टर की सलाह सबसे पहले मानें।",
         closedLotus = "कमल की बंद कली",
@@ -271,7 +279,11 @@ object CareStringsCatalog {
         babyMorningDesc = "सुबह लगभग 9 बजे",
         babyReminderTitle = "सुप्रभात, अम्मा",
         babyReminderBody = "आज मुझे आपसे कुछ कहना है।",
-        allowNotifications = "फ़ोन की सेटिंग में Garbha Veda के लिए सूचनाएँ चालू करें।"
+        allowNotifications = "फ़ोन की सेटिंग में Garbha Veda के लिए सूचनाएँ चालू करें।",
+        familyNames = "आपके परिवार में क्या कहते हैं",
+        familyNamesDesc = "ये नाम दोनों फ़ोन पर पूरे ऐप में दिखेंगे। सामान्य नाम के लिए खाली छोड़ें।",
+        forMother = "माता के लिए",
+        forFather = "पिता के लिए"
     )
 
     private val Telugu = CareStrings(
@@ -357,7 +369,11 @@ object CareStringsCatalog {
         babyMorningDesc = "ఉదయం సుమారు 9 గంటలకు",
         babyReminderTitle = "శుభోదయం, అమ్మా",
         babyReminderBody = "ఈ రోజు మీకు ఒక విషయం చెప్పాలి.",
-        allowNotifications = "ఫోన్ సెట్టింగ్‌లలో Garbha Veda నోటిఫికేషన్‌లను అనుమతించండి."
+        allowNotifications = "ఫోన్ సెట్టింగ్‌లలో Garbha Veda నోటిఫికేషన్‌లను అనుమతించండి.",
+        familyNames = "మీ కుటుంబంలో పిలిచే పేర్లు",
+        familyNamesDesc = "ఈ పేర్లు రెండు ఫోన్‌లలో యాప్ అంతటా కనిపిస్తాయి. సాధారణ పేరు కోసం ఖాళీగా ఉంచండి.",
+        forMother = "తల్లికి",
+        forFather = "తండ్రికి"
     )
 
     private val Tamil = CareStrings(
@@ -443,7 +459,11 @@ object CareStringsCatalog {
         babyMorningDesc = "காலை சுமார் 9 மணிக்கு",
         babyReminderTitle = "காலை வணக்கம், அம்மா",
         babyReminderBody = "இன்று உங்களிடம் ஒன்று சொல்ல வேண்டும்.",
-        allowNotifications = "ஃபோன் அமைப்புகளில் Garbha Veda அறிவிப்புகளை அனுமதிக்கவும்."
+        allowNotifications = "ஃபோன் அமைப்புகளில் Garbha Veda அறிவிப்புகளை அனுமதிக்கவும்.",
+        familyNames = "உங்கள் குடும்பத்தில் அழைக்கும் பெயர்கள்",
+        familyNamesDesc = "இந்தப் பெயர்கள் இரு போன்களிலும் செயலி முழுவதும் தோன்றும். வழக்கமான பெயருக்குக் காலியாக விடவும்.",
+        forMother = "தாய்க்கு",
+        forFather = "தந்தைக்கு"
     )
 
     private val Kannada = CareStrings(
@@ -529,7 +549,11 @@ object CareStringsCatalog {
         babyMorningDesc = "ಬೆಳಿಗ್ಗೆ ಸುಮಾರು 9 ಗಂಟೆಗೆ",
         babyReminderTitle = "ಶುಭೋದಯ, ಅಮ್ಮಾ",
         babyReminderBody = "ಇಂದು ನಿಮಗೆ ಒಂದು ವಿಷಯ ಹೇಳಬೇಕು.",
-        allowNotifications = "ಫೋನ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ Garbha Veda ಅಧಿಸೂಚನೆಗಳನ್ನು ಅನುಮತಿಸಿ."
+        allowNotifications = "ಫೋನ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ Garbha Veda ಅಧಿಸೂಚನೆಗಳನ್ನು ಅನುಮತಿಸಿ.",
+        familyNames = "ನಿಮ್ಮ ಕುಟುಂಬದಲ್ಲಿ ಕರೆಯುವ ಹೆಸರುಗಳು",
+        familyNamesDesc = "ಈ ಹೆಸರುಗಳು ಎರಡೂ ಫೋನ್‌ಗಳಲ್ಲಿ ಆ್ಯಪ್‌ನಾದ್ಯಂತ ಕಾಣುತ್ತವೆ. ಸಾಮಾನ್ಯ ಹೆಸರಿಗಾಗಿ ಖಾಲಿ ಬಿಡಿ.",
+        forMother = "ತಾಯಿಗೆ",
+        forFather = "ತಂದೆಗೆ"
     )
 
     private val Malayalam = CareStrings(
@@ -615,7 +639,11 @@ object CareStringsCatalog {
         babyMorningDesc = "രാവിലെ ഏകദേശം 9 മണിക്ക്",
         babyReminderTitle = "സുപ്രഭാതം, അമ്മേ",
         babyReminderBody = "ഇന്ന് എനിക്ക് ഒരു കാര്യം പറയാനുണ്ട്.",
-        allowNotifications = "ഫോൺ ക്രമീകരണങ്ങളിൽ Garbha Veda അറിയിപ്പുകൾ അനുവദിക്കുക."
+        allowNotifications = "ഫോൺ ക്രമീകരണങ്ങളിൽ Garbha Veda അറിയിപ്പുകൾ അനുവദിക്കുക.",
+        familyNames = "നിങ്ങളുടെ കുടുംബത്തിൽ വിളിക്കുന്ന പേരുകൾ",
+        familyNamesDesc = "ഈ പേരുകൾ രണ്ട് ഫോണുകളിലും ആപ്പിലുടനീളം കാണാം. സാധാരണ പേരിന് ഒഴിച്ചിടുക.",
+        forMother = "അമ്മയ്ക്ക്",
+        forFather = "അച്ഛന്"
     )
 }
 

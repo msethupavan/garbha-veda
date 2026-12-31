@@ -65,7 +65,9 @@ import com.example.data.model.formatDateKeyReadable
 import com.example.i18n.ExtendedStrings
 import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
 import com.example.i18n.localizedLabel
+import com.example.i18n.withParentNames
 import com.example.ui.theme.CalmWaterTeal
 import com.example.ui.theme.LotusPink
 import com.example.wellness.WarmHapticEngine
@@ -284,7 +286,7 @@ private fun HistoryOverviewCard(
                             text = if (isGuestMode) {
                                 "${logs.size} days saved locally • Sign in to keep forever in cloud"
                             } else {
-                                "${logs.size} days preserved & synced for Maa, Pita, and OB visits"
+                                "${logs.size} days preserved & synced for Maa, Paa, and OB visits".withParentNames(LocalParentNames.current)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)

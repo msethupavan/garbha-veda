@@ -76,6 +76,8 @@ service cloud.firestore {
              data.creatorUid in data.memberUids &&
              data.motherName is string && data.motherName.size() <= 50 &&
              data.fatherName is string && data.fatherName.size() <= 50 &&
+             (!('motherCalled' in data) || (data.motherCalled is string && data.motherCalled.size() <= 20)) &&
+             (!('fatherCalled' in data) || (data.fatherCalled is string && data.fatherCalled.size() <= 20)) &&
              data.babyNickname is string && data.babyNickname.size() >= 1 && data.babyNickname.size() <= 40 &&
              data.dueDateEpochDay is int && data.dueDateEpochDay >= 18000 && data.dueDateEpochDay <= 32000 &&
              isValidInviteCode(data.inviteCode) &&
@@ -337,7 +339,8 @@ service cloud.firestore {
                            (request.auth.uid in existing().memberUids) &&
                            incoming().memberUids == existing().memberUids &&
                            incoming().diff(existing()).affectedKeys().hasOnly([
-                             'motherName', 'fatherName', 'babyNickname', 'dueDateEpochDay',
+                             'motherName', 'fatherName', 'motherCalled', 'fatherCalled',
+                             'babyNickname', 'dueDateEpochDay',
                              'latestBlessing', 'latestBlessingFrom', 'triviaScore',
                              'completedStoriesCount', 'screenFreeMinutesTotal', 'updatedAt'
                            ])

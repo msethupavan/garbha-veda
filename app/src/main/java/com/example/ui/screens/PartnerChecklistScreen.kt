@@ -52,15 +52,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.example.data.model.ParentRole
 import com.example.data.model.PartnerCareTask
 import com.example.data.model.PartnerTaskCategory
 import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalExtendedStrings
+import com.example.i18n.LocalParentNames
 import com.example.i18n.localizedLabel
-import com.example.i18n.localizedTitle
+import com.example.i18n.withParentNames
 import com.example.wellness.CalmSoundEngine
 import com.example.wellness.WarmHapticEngine
 
@@ -174,7 +174,7 @@ fun PartnerChecklistScreen(
                             text = when {
                                 totalCount == 0 -> "Add practical care items, scan reports, or hospital bag essentials."
                                 completedCount == totalCount -> "Every care task is checked off — wonderful teamwork!"
-                                else -> "${totalCount - completedCount} item(s) remaining for Pita to take care of."
+                                else -> "${totalCount - completedCount} item(s) remaining for Paa to take care of.".withParentNames(LocalParentNames.current)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -380,11 +380,8 @@ private fun PartnerTaskCard(
                     )
                 }
                 if (task.completed && task.completedByName.isNotBlank()) {
-                    val roleTitle = if (task.completedByRole.isNotBlank()) {
-                        ParentRole.fromRaw(task.completedByRole).localizedTitle(ext)
-                    } else ""
                     Text(
-                        text = if (roleTitle.isNotBlank()) "${ext.completedByPrefix} $roleTitle • ${task.completedByName}" else "${ext.completedByPrefix} ${task.completedByName}",
+                        text = "${ext.completedByPrefix} ${LocalParentNames.current.identity(task.completedByRole, task.completedByName)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary
                     )

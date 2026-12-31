@@ -354,6 +354,14 @@ class GarbhaViewModel(
         }
     }
 
+    fun updateParentNames(motherCalled: String, fatherCalled: String) {
+        val journey = currentJourney() ?: return
+        viewModelScope.launch {
+            repository.updateParentNames(journey.id, motherCalled, fatherCalled)
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not save the names." }
+        }
+    }
+
     fun updateCalmPreferences(soundEnabled: Boolean, hapticsEnabled: Boolean, screenFreeGoal: Long) {
         viewModelScope.launch {
             val res = repository.updateUserCalmPreferences(soundEnabled, hapticsEnabled, screenFreeGoal)
@@ -650,7 +658,7 @@ class GarbhaViewModel(
         val journey = currentJourney() ?: return
         viewModelScope.launch {
             val res = repository.addPartnerTask(journey.id, journey.memberUids, title, category, note, assignee)
-            res.onSuccess { _toastMessage.value = "Shared task synced for Maa & Pita." }
+            res.onSuccess { _toastMessage.value = "Shared task synced for you both." }
                 .onFailure { _toastMessage.value = it.localizedMessage ?: "Could not add checklist item." }
         }
     }

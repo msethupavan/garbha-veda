@@ -22,6 +22,7 @@ import com.example.data.model.TabletMealTiming
 import com.example.data.model.TaskAssignee
 import com.example.data.model.UserProfile
 import com.example.data.model.todayDateKey
+import com.example.i18n.MAX_PARENT_NAME
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -247,7 +248,7 @@ class GarbhaRepository(
         var currentPath = "journeys"
         return try {
             val uid = requireUserId()
-            val cleanName = displayName.trim().take(50).ifBlank { if (role == ParentRole.MOTHER) "Maa" else "Pita" }
+            val cleanName = displayName.trim().take(50).ifBlank { role.sanskritTitle }
             val cleanNick = babyNickname.trim().take(40).ifBlank { "Little Lotus" }
             val clampedDueDay = dueDateEpochDay.coerceIn(18000L, 32000L)
 
@@ -425,9 +426,9 @@ class GarbhaRepository(
             Triple("10-min gentle foot & lower-back massage", PartnerTaskCategory.DAILY_CARE, Pair("Helps relieve swelling and invite deep sleep", TaskAssignee.FATHER)),
             Triple("Unplugged 15-min evening walk together", PartnerTaskCategory.DAILY_CARE, Pair("Leave phones aside and talk to baby", TaskAssignee.BOTH)),
             Triple("Keep scan file, reports & ID ready for OB visit", PartnerTaskCategory.DOCTOR_PREP, Pair("One calm folder for every checkup", TaskAssignee.BOTH)),
-            Triple("Pack Maa's soft cotton gowns & slip-on slippers", PartnerTaskCategory.HOSPITAL_BAG, Pair("Ready in advance for stress-free arrival", TaskAssignee.BOTH)),
+            Triple("Pack soft cotton gowns & slip-on slippers", PartnerTaskCategory.HOSPITAL_BAG, Pair("Ready in advance for stress-free arrival", TaskAssignee.BOTH)),
             Triple("Pack baby swaddles, caps & soft mittens", PartnerTaskCategory.HOSPITAL_BAG, Pair("Pre-washed in gentle baby detergent", TaskAssignee.BOTH)),
-            Triple("Whisper a loving blessing to baby tonight", PartnerTaskCategory.SURPRISE, Pair("Baby recognizes Pita's soothing voice", TaskAssignee.FATHER))
+            Triple("Whisper a loving blessing to baby tonight", PartnerTaskCategory.SURPRISE, Pair("Baby recognizes your soothing voice", TaskAssignee.FATHER))
         )
         val batch = db.batch()
         val colRef = db.collection("journeys").document(journeyId).collection("partner_tasks")
@@ -465,7 +466,7 @@ class GarbhaRepository(
         data class StarterMilestone(val title: String, val content: String, val week: Long, val category: MilestoneCategory)
         val starters = listOf(
             StarterMilestone("First Heartbeat & Early Ultrasound", "Listening to baby's first steady heartbeat together.", 8L, MilestoneCategory.SCAN),
-            StarterMilestone("First Baby Kick Felt Together", "Sharing that magical moment when both Maa & Pita feel baby move.", 20L, MilestoneCategory.FIRST_KICK),
+            StarterMilestone("First Baby Kick Felt Together", "Sharing that magical moment when you both feel baby move.", 20L, MilestoneCategory.FIRST_KICK),
             StarterMilestone("20-Week Anomaly Scan & Growth Check", "Reviewing baby's growth and thanking our care team together.", 20L, MilestoneCategory.SCAN),
             StarterMilestone("Hospital Bag & Birth Plan Ready", "Both parents aligned on birth wishes, hospital route, and packed essentials.", 34L, MilestoneCategory.PARTNER)
         )
@@ -506,7 +507,7 @@ class GarbhaRepository(
             val uid = requireUserId()
             val code = rawCode.trim().uppercase().filter { it.isLetterOrDigit() }
             require(code.length in 6..10) { "Please enter a valid 6-character partner code." }
-            val cleanName = displayName.trim().take(50).ifBlank { if (role == ParentRole.MOTHER) "Maa" else "Pita" }
+            val cleanName = displayName.trim().take(50).ifBlank { role.sanskritTitle }
 
             currentPath = "invites/$code"
             val inviteSnap = db.collection("invites").document(code).get().await()
@@ -711,6 +712,27 @@ class GarbhaRepository(
                 mapOf(
                     "babyNickname" to babyNickname.trim().take(40).ifBlank { "Little Lotus" },
                     "dueDateEpochDay" to dueDateEpochDay.coerceIn(18000L, 32000L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    /** Blank brings back the usual name. */
+    suspend fun updateParentNames(journeyId: String, motherCalled: String, fatherCalled: String): Result<Unit> {
+        val path = "journeys/$journeyId"
+        return try {
+            requireUserId()
+            db.collection("journeys").document(journeyId).update(
+                mapOf(
+                    "motherCalled" to motherCalled.trim().take(MAX_PARENT_NAME),
+                    "fatherCalled" to fatherCalled.trim().take(MAX_PARENT_NAME),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()

@@ -69,7 +69,10 @@ import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
-import com.example.i18n.localizedTitle
+import com.example.i18n.LocalParentNames
+import com.example.i18n.MAX_PARENT_NAME
+import com.example.i18n.namesForFather
+import com.example.i18n.namesForMother
 import com.example.wellness.CalmReminderScheduler
 import kotlin.math.roundToInt
 
@@ -82,6 +85,7 @@ fun CalmSettingsDialog(
     isGuestMode: Boolean = false,
     onUpdateCalmPreferences: (Boolean, Boolean, Long) -> Unit,
     onUpdateJourneyInfo: (String, Long) -> Unit,
+    onUpdateParentNames: (motherCalled: String, fatherCalled: String) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit = {},
     onResetGuestData: (() -> Unit)? = null,
     onShowMessage: (String) -> Unit = {},
@@ -100,6 +104,8 @@ fun CalmSettingsDialog(
     var gentlePulses by remember(profile) { mutableStateOf(profile.warmHapticsEnabled) }
     var goalMins by remember(profile) { mutableFloatStateOf(profile.dailyScreenFreeGoalMins.toFloat().coerceIn(15f, 180f)) }
     var babyNickname by remember(journey) { mutableStateOf(journey.babyNickname) }
+    var motherCalled by remember(journey) { mutableStateOf(journey.motherCalled) }
+    var fatherCalled by remember(journey) { mutableStateOf(journey.fatherCalled) }
     var pregnancyWeeks by remember(journey) { mutableIntStateOf(journey.currentPregnancyWeek()) }
     var pregnancyDays by remember(journey) { mutableIntStateOf(journey.currentPregnancyDaysIntoWeek()) }
 
@@ -131,7 +137,7 @@ fun CalmSettingsDialog(
                     text = if (isGuestMode) {
                         ext.settingsGuestBanner
                     } else {
-                        "${profile.displayName} (${profile.parsedRole().localizedTitle(ext)}) • ${ext.partnerCodePrefix}: ${journey.inviteCode}"
+                        "${LocalParentNames.current.identity(profile.parsedRole(), profile.displayName)} • ${ext.partnerCodePrefix}: ${journey.inviteCode}"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
@@ -185,6 +191,29 @@ fun CalmSettingsDialog(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(care.familyNames, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = care.familyNamesDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    ParentNameField(
+                        label = care.forMother,
+                        value = motherCalled,
+                        suggestions = currentLanguage.namesForMother(),
+                        testTag = "settings_mother_called",
+                        onValueChange = { motherCalled = it }
+                    )
+                    ParentNameField(
+                        label = care.forFather,
+                        value = fatherCalled,
+                        suggestions = currentLanguage.namesForFather(),
+                        testTag = "settings_father_called",
+                        onValueChange = { fatherCalled = it }
+                    )
+                }
 
                 // Pregnancy Age Editor (Weeks & Days)
                 Surface(
@@ -434,6 +463,9 @@ fun CalmSettingsDialog(
                     if (trimmedNick != journey.babyNickname || updatedDueEpochDay != journey.dueDateEpochDay) {
                         onUpdateJourneyInfo(trimmedNick, updatedDueEpochDay)
                     }
+                    if (motherCalled.trim() != journey.motherCalled || fatherCalled.trim() != journey.fatherCalled) {
+                        onUpdateParentNames(motherCalled.trim(), fatherCalled.trim())
+                    }
                     onDismiss()
                 },
                 modifier = Modifier.testTag("save_settings_button")
@@ -507,6 +539,45 @@ fun CalmSettingsDialog(
                 }
             }
         )
+    }
+}
+
+/** Type any name, or tap a suggestion. The first suggestion is the usual name, saved as no choice. */
+@Composable
+private fun ParentNameField(
+    label: String,
+    value: String,
+    suggestions: List<String>,
+    testTag: String,
+    onValueChange: (String) -> Unit
+) {
+    val usual = suggestions.first()
+    Column {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onValueChange(it.take(MAX_PARENT_NAME)) },
+            label = { Text(label) },
+            placeholder = { Text(usual) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(testTag)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            suggestions.forEach { name ->
+                FilterChip(
+                    selected = value.trim().ifEmpty { usual } == name,
+                    onClick = { onValueChange(if (name == usual) "" else name) },
+                    label = { Text(name) }
+                )
+            }
+        }
     }
 }
 
