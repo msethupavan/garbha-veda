@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,11 +39,11 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -60,7 +59,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,6 +80,7 @@ import com.example.data.model.BabyMessages
 import com.example.data.model.DailyHealthLog
 import com.example.data.model.DoctorAppointment
 import com.example.data.model.GarbhaContentCatalog
+import com.example.data.model.LAST_WEEK_MEASURED_TO_BOTTOM
 import com.example.data.model.MaternalMood
 import com.example.data.model.ParentRole
 import com.example.data.model.PartnerCareTask
@@ -93,6 +92,8 @@ import com.example.data.model.currentUtcEpochDay
 import com.example.data.model.formatEpochDay
 import com.example.data.model.nextVisit
 import com.example.data.model.whenText
+import com.example.i18n.AppLanguage
+import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.LocalCareStrings
 import com.example.i18n.LocalExtendedStrings
@@ -172,17 +173,17 @@ fun JourneyHomeScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Hero Sanctuary Banner with Live Couple Status
+            // 1. How far along you are, and how baby is growing
             item {
                 HeroJourneyCard(
                     journey = journey,
                     actualWeek = actualWeek,
                     actualDaysIntoWeek = actualDaysIntoWeek,
+                    inspectedWeek = inspectedWeek,
+                    growth = growth,
                     isGuestMode = isGuestMode,
-                    onPartnerClick = {
-                        haptics.softBlossomTap(profile.warmHapticsEnabled)
-                        showPartnerDialog = true
-                    }
+                    onWeekChange = { next -> tap { inspectedWeek = next.coerceIn(4, 40) } },
+                    onPartnerClick = { tap { showPartnerDialog = true } }
                 )
             }
 
@@ -277,17 +278,7 @@ fun JourneyHomeScreen(
                 }
             }
 
-            // 6. Your baby this week
-            item {
-                WeekGrowthCard(
-                    actualWeek = actualWeek,
-                    inspectedWeek = inspectedWeek,
-                    growth = growth,
-                    onWeekChange = { next -> tap { inspectedWeek = next.coerceIn(4, 40) } }
-                )
-            }
-
-            // 7. A calm moment
+            // 6. A calm moment
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -303,7 +294,7 @@ fun JourneyHomeScreen(
                 }
             }
 
-            // 8. Together
+            // 7. Together
             item {
                 TogetherCard(
                     journey = journey,
@@ -381,7 +372,10 @@ private fun HeroJourneyCard(
     journey: PregnancyJourney,
     actualWeek: Int,
     actualDaysIntoWeek: Int,
+    inspectedWeek: Int,
+    growth: WeekGrowthInfo,
     isGuestMode: Boolean,
+    onWeekChange: (Int) -> Unit,
     onPartnerClick: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -402,79 +396,78 @@ private fun HeroJourneyCard(
         "${strings.weekPrefix} $actualWeek • ${strings.trimesterPrefix} $trimester"
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(210.dp)
-            .clip(RoundedCornerShape(28.dp))
+    Card(
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        ),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_hero_sanctuary_1797156283038),
-            contentDescription = "Sacred golden lotus pregnancy banner",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0x332A190E),
-                            Color(0xC22D1B10)
-                        )
-                    )
-                )
-        )
-
-        // Partner connection pill top-right
-        Surface(
-            color = Color(0xD9FFF8EE),
-            shape = RoundedCornerShape(50),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(14.dp)
-                .clip(RoundedCornerShape(50))
-                .clickable(onClick = onPartnerClick)
-                .testTag("partner_sync_pill")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Image(
+                painter = painterResource(id = R.drawable.img_hero_sanctuary_1797156283038),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Brush.verticalGradient(listOf(Color(0x332A190E), Color(0xC22D1B10))))
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.People,
-                    contentDescription = "Partner connection status",
-                    tint = Color(0xFFB5532E),
-                    modifier = Modifier.size(16.dp)
+                Surface(
+                    onClick = onPartnerClick,
+                    color = Color(0xD9FFF8EE),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .testTag("partner_sync_pill")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.People,
+                            contentDescription = "Partner connection status",
+                            tint = Color(0xFFB5532E),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = partnerSummary,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF3E2212),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(36.dp))
+                Text(
+                    text = ageTitle,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = Color(0xFFFFFBF5)
                 )
                 Text(
-                    text = partnerSummary,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF3E2212),
-                    fontWeight = FontWeight.SemiBold
+                    text = "${journey.babyNickname} • ${care.daysToGo.format(daysLeft)} • ${formatEpochDay(journey.dueDateEpochDay)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFFDE6CC)
                 )
             }
         }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = ageTitle,
-                style = MaterialTheme.typography.displaySmall,
-                color = Color(0xFFFFFBF5)
-            )
-            Text(
-                text = "${journey.babyNickname} • ${care.daysToGo.format(daysLeft)} • ${formatEpochDay(journey.dueDateEpochDay)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFFDE6CC)
-            )
-        }
+        WeekGrowth(
+            actualWeek = actualWeek,
+            inspectedWeek = inspectedWeek,
+            growth = growth,
+            onWeekChange = onWeekChange
+        )
     }
 }
 
@@ -556,7 +549,7 @@ private fun TogetherCard(
 }
 
 @Composable
-private fun WeekGrowthCard(
+private fun WeekGrowth(
     actualWeek: Int,
     inspectedWeek: Int,
     growth: WeekGrowthInfo,
@@ -566,71 +559,72 @@ private fun WeekGrowthCard(
     val ext = LocalExtendedStrings.current
     val care = LocalCareStrings.current
     val onCard = MaterialTheme.colorScheme.onSecondaryContainer
+    val size = growth.sizeMetaphor
+    val sizeText = if (LocalAppLanguage.current == AppLanguage.EN) {
+        "About the size of ${if (size.first() in "AEIOU") "an" else "a"} ${size.lowercase()}"
+    } else {
+        "${ext.babySizePrefix}: $size"
+    }
     var showRitual by remember { mutableStateOf(false) }
 
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = onCard
-        ),
-        modifier = Modifier.fillMaxWidth()
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = care.babyThisWeek,
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = "${strings.weekPrefix} $inspectedWeek" + if (inspectedWeek == actualWeek) " (${ext.today})" else "",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                text = "${growth.sizeMetaphor} • ${growth.lengthCm} • ${growth.weightGrams}",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(text = growth.babyHighlight, style = MaterialTheme.typography.bodyLarge)
-            TextButton(onClick = { showRitual = !showRitual }, modifier = Modifier.testTag("week_ritual_toggle")) {
-                Text("Garbha Sanskar Ritual", color = onCard)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = { onWeekChange(inspectedWeek - 1) },
+                enabled = inspectedWeek > 4,
+                modifier = Modifier.testTag("prev_week_button")
+            ) {
                 Icon(
-                    imageVector = if (showRitual) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                    tint = onCard
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = "${strings.weekPrefix} ${inspectedWeek - 1}"
                 )
             }
-            if (showRitual) {
-                Text(growth.garbhaSanskarPractice, style = MaterialTheme.typography.bodyMedium)
-                Text("Together (Partner Tip)", style = MaterialTheme.typography.titleSmall)
-                Text(growth.partnerAction.withParentNames(LocalParentNames.current), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = if (inspectedWeek == actualWeek) care.babyThisWeek else "${strings.weekPrefix} $inspectedWeek",
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+            IconButton(
+                onClick = { onWeekChange(inspectedWeek + 1) },
+                enabled = inspectedWeek < 40,
+                modifier = Modifier.testTag("next_week_button")
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "${strings.weekPrefix} ${inspectedWeek + 1}"
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = { onWeekChange(inspectedWeek - 1) },
-                    enabled = inspectedWeek > 4,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = onCard),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("prev_week_button")
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
-                    Text("${strings.weekPrefix} ${(inspectedWeek - 1).coerceAtLeast(4)}")
-                }
-                OutlinedButton(
-                    onClick = { onWeekChange(inspectedWeek + 1) },
-                    enabled = inspectedWeek < 40,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = onCard),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("next_week_button")
-                ) {
-                    Text("${strings.weekPrefix} ${(inspectedWeek + 1).coerceAtMost(40)}")
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                }
-            }
+        }
+        GrowthPictures(week = inspectedWeek)
+        Text(text = sizeText, style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = listOf(growth.lengthCm, growth.weightGrams)
+                .joinToString(" • ") { if (it.startsWith("<")) it else "≈ $it" },
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(text = growth.babyHighlight, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = if (growth.week <= LAST_WEEK_MEASURED_TO_BOTTOM) care.sizeNoteToBottom else care.sizeNoteToHeel,
+            style = MaterialTheme.typography.bodySmall
+        )
+        TextButton(onClick = { showRitual = !showRitual }, modifier = Modifier.testTag("week_ritual_toggle")) {
+            Text("Garbha Sanskar Ritual", color = onCard)
+            Icon(
+                imageVector = if (showRitual) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = onCard
+            )
+        }
+        if (showRitual) {
+            Text(growth.garbhaSanskarPractice, style = MaterialTheme.typography.bodyMedium)
+            Text("Together (Partner Tip)", style = MaterialTheme.typography.titleSmall)
+            Text(growth.partnerAction.withParentNames(LocalParentNames.current), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

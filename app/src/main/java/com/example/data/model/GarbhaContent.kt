@@ -3,10 +3,16 @@ package com.example.data.model
 data class WeekGrowthInfo(
     val week: Int,
     val sizeMetaphor: String,
-    val indianSymbol: String,
     val lengthCm: String,
     val weightGrams: String,
     val babyHighlight: String,
+    val motherWellnessTip: String,
+    val garbhaSanskarPractice: String,
+    val partnerAction: String
+)
+
+private class WeekTips(
+    val week: Int,
     val motherWellnessTip: String,
     val garbhaSanskarPractice: String,
     val partnerAction: String
@@ -39,212 +45,117 @@ data class DharmaStory(
 
 object GarbhaContentCatalog {
 
-    private val milestonesByWeek: List<WeekGrowthInfo> = listOf(
-        WeekGrowthInfo(
+    private val tipsByWeek: List<WeekTips> = listOf(
+        WeekTips(
             week = 4,
-            sizeMetaphor = "Mustard Seed",
-            indianSymbol = "Sarson (Rai)",
-            lengthCm = "0.2 cm",
-            weightGrams = "< 1 g",
-            babyHighlight = "A sacred spark of life has nestled gently in the womb, forming the foundation of the nervous system.",
             motherWellnessTip = "Begin daily folic acid, warm nourishing meals, and calm early sleep.",
             garbhaSanskarPractice = "Whisper a welcoming sankalpa (loving intention) with both palms resting over your belly.",
             partnerAction = "Prepare a glass of warm water with soaked raisins and share a quiet 5-minute gratitude talk."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 6,
-            sizeMetaphor = "Cardamom Pod",
-            indianSymbol = "Elaichi",
-            lengthCm = "0.6 cm",
-            weightGrams = "< 1 g",
-            babyHighlight = "A tiny rhythmic heartbeat begins to flutter, beating nearly twice as fast as yours.",
             motherWellnessTip = "Sip ginger-tulsi warm infusion if morning nausea appears; eat small sattvic portions.",
             garbhaSanskarPractice = "Listen to 10 minutes of soft tanpura drone with eyes closed to settle the nervous system.",
             partnerAction = "Take over evening kitchen chores so mother can rest away from screens."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 8,
-            sizeMetaphor = "Lotus Seed",
-            indianSymbol = "Makhana",
-            lengthCm = "1.6 cm",
-            weightGrams = "1 g",
-            babyHighlight = "Tiny fingers, toes, and delicate facial features are gently sculpting themselves.",
             motherWellnessTip = "Stay hydrated with coconut water or warm jeera water throughout the day.",
             garbhaSanskarPractice = "Practice slow Bhramari (humming bee breath) for 5 gentle rounds.",
             partnerAction = "Join the first prenatal ultrasound visit and write a short welcome note in Milestones."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 10,
-            sizeMetaphor = "Indian Gooseberry",
-            indianSymbol = "Amla",
-            lengthCm = "3.1 cm",
-            weightGrams = "4 g",
-            babyHighlight = "Vital organs are formed and your little one now makes tiny spontaneous stretches.",
             motherWellnessTip = "Enjoy vitamin C-rich seasonal fruits and gentle morning sunlight for Vitamin D.",
             garbhaSanskarPractice = "Read the story of Prahlada aloud in a soft, rhythmic voice.",
             partnerAction = "Offer a warm foot massage before bedtime with a drop of sesame or almond oil."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 12,
-            sizeMetaphor = "Sweet Lime",
-            indianSymbol = "Nimbu",
-            lengthCm = "5.4 cm",
-            weightGrams = "14 g",
-            babyHighlight = "Reflexes awaken! Baby can curl tiny fingers and gently open and close the mouth.",
             motherWellnessTip = "Energy often begins returning as the first trimester gracefully concludes.",
             garbhaSanskarPractice = "Spend 15 minutes in nature or looking at green foliage instead of phone feeds.",
             partnerAction = "Plan a peaceful evening walk together and talk about names or blessings for baby."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 14,
-            sizeMetaphor = "Ripe Chickoo",
-            indianSymbol = "Sapota",
-            lengthCm = "8.7 cm",
-            weightGrams = "43 g",
-            babyHighlight = "Baby begins making tiny facial expressions like squinting and gentle smiles.",
             motherWellnessTip = "Include iron-rich leafy greens, dates, and lentils to support growing blood volume.",
             garbhaSanskarPractice = "Play the Vedic Mandala Raga Echo game slowly for calm visual-musical harmony.",
             partnerAction = "Read a Sanatana Dharma story aloud while mother rests with closed eyes."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 16,
-            sizeMetaphor = "Ripe Guava",
-            indianSymbol = "Amrood",
-            lengthCm = "11.6 cm",
-            weightGrams = "100 g",
-            babyHighlight = "Delicate bones in the inner ear are forming — baby will soon hear the warmth of your voice!",
             motherWellnessTip = "Begin sleeping comfortably on your left side with a supportive pillow.",
             garbhaSanskarPractice = "Hum a simple lullaby or Gayatri mantra softly at the same time each evening.",
             partnerAction = "Speak close to the belly each evening — baby is learning to recognize Paa's voice too."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 18,
-            sizeMetaphor = "Sweet Pomegranate",
-            indianSymbol = "Anar",
-            lengthCm = "14.2 cm",
-            weightGrams = "190 g",
-            babyHighlight = "Baby can now hear your heartbeat and soothing ambient sounds like gentle rain and flute!",
             motherWellnessTip = "You may notice the first butterfly-like flutters (quickening) — log them in Milestones.",
             garbhaSanskarPractice = "Use Eyes-Rest Sanctuary mode with Sacred River soundscape for 20 minutes.",
             partnerAction = "Prepare a bowl of fresh pomegranate seeds and send a warm blessing pulse."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 20,
-            sizeMetaphor = "Halfway Mango",
-            indianSymbol = "Kesar Aam",
-            lengthCm = "25.6 cm",
-            weightGrams = "300 g",
-            babyHighlight = "Halfway milestone! Taste buds are developing and baby swallows gentle amniotic fluid.",
             motherWellnessTip = "Celebrate the mid-pregnancy scan and keep posture tall during walks.",
             garbhaSanskarPractice = "Write a heartfelt Halfway Letter to Baby together in the shared Milestone Notes.",
             partnerAction = "Schedule and attend the anomaly scan together, jotting down all questions beforehand."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 22,
-            sizeMetaphor = "Small Papaya",
-            indianSymbol = "Papita",
-            lengthCm = "27.8 cm",
-            weightGrams = "430 g",
-            babyHighlight = "Eyebrows, eyelashes, and sense of touch are blossoming — baby responds to gentle belly strokes.",
             motherWellnessTip = "Elevate feet for 15 minutes in the afternoon to ease circulation.",
             garbhaSanskarPractice = "Trace slow clockwise circles on the belly during Lotus Breath Sync.",
             partnerAction = "Place your hand gently on the belly during evening story time to feel baby respond."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 24,
-            sizeMetaphor = "Sweet Corn Ear",
-            indianSymbol = "Bhutta",
-            lengthCm = "30.0 cm",
-            weightGrams = "600 g",
-            babyHighlight = "Baby's inner ear balance develops, letting baby sense gentle swaying when you walk.",
             motherWellnessTip = "Ask your doctor about the routine glucose screening and keep hydration steady.",
             garbhaSanskarPractice = "Share the story of Dhruva's Steadfast Star for inner calm and clarity.",
             partnerAction = "Help set a screen-free hour after 8 PM for both husband and wife."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 26,
-            sizeMetaphor = "Cluster of Marigolds",
-            indianSymbol = "Genda Phool",
-            lengthCm = "35.6 cm",
-            weightGrams = "760 g",
-            babyHighlight = "Baby's eyes begin opening and can sense warm golden sunlight filtering through the belly.",
             motherWellnessTip = "Sit in gentle morning sunshine for 10 minutes while practicing deep diaphragmatic breaths.",
             garbhaSanskarPractice = "Play the Twilight Diya Pond game gently whenever baby is playfully awake.",
             partnerAction = "Check upcoming doctor appointments and ensure prenatal vitamins are stocked."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 28,
-            sizeMetaphor = "Tender Green Coconut",
-            indianSymbol = "Nariyal",
-            lengthCm = "37.6 cm",
-            weightGrams = "1,000 g",
-            babyHighlight = "Welcome to Trimester 3! Baby enters REM dream sleep cycles and recognizes familiar lullabies.",
             motherWellnessTip = "Start gentle daily kick counting — aim for calm awareness of baby's active rhythm.",
             garbhaSanskarPractice = "Play the same soothing Temple Chimes soundscape nightly so baby associates it with peace.",
             partnerAction = "Check in on daily kick logs and celebrate reaching 1 kilogram of healthy growth."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 30,
-            sizeMetaphor = "Fresh Cabbage",
-            indianSymbol = "Patta Gobhi",
-            lengthCm = "39.9 cm",
-            weightGrams = "1,320 g",
-            babyHighlight = "Rapid brain folds develop as baby processes voices, rhythm, and maternal serenity.",
             motherWellnessTip = "Eat smaller, warm, easily digestible meals with a teaspoon of pure ghee if advised.",
             garbhaSanskarPractice = "Listen to the story of Ashtavakra with eyes closed in Sanctuary mode.",
             partnerAction = "Give gentle upper-back and shoulder acupressure while listening to forest breeze audio."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 32,
-            sizeMetaphor = "Golden Muskmelon",
-            indianSymbol = "Kharbuja",
-            lengthCm = "42.4 cm",
-            weightGrams = "1,700 g",
-            babyHighlight = "Baby practices rhythmic breathing movements and stretches joyfully inside the cozy womb.",
             motherWellnessTip = "Prioritize afternoon naps and limit late-night screen brightness completely.",
             garbhaSanskarPractice = "Practice 10 minutes of slow 4-4-6 Lotus Breath Sync before sleep.",
             partnerAction = "Organize the hospital bag checklist together in Milestone Notes."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 34,
-            sizeMetaphor = "Ripe Pineapple",
-            indianSymbol = "Ananas",
-            lengthCm = "45.0 cm",
-            weightGrams = "2,150 g",
-            babyHighlight = "Baby's nervous system and lungs mature steadily; familiar voices visibly slow baby's heart rate in calm.",
             motherWellnessTip = "Keep hydrated, practice gentle pelvic tilts, and listen to your body's cues for rest.",
             garbhaSanskarPractice = "Recite or listen to Savitri's story of grace and quiet courage.",
             partnerAction = "Confirm hospital route, doctor emergency numbers, and upcoming bi-weekly checkups."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 36,
-            sizeMetaphor = "Sweet Honeydew",
-            indianSymbol = "Sarda Melon",
-            lengthCm = "47.4 cm",
-            weightGrams = "2,620 g",
-            babyHighlight = "Chubby cheeks and rosy skin fill out as baby settles gently into a head-down nest.",
             motherWellnessTip = "Weekly prenatal visits begin — bring all questions noted in your shared Care tab.",
             garbhaSanskarPractice = "Visualize a smooth, joyful, peaceful arrival surrounded by loving family warmth.",
             partnerAction = "Keep your phone charged and send reassuring morning & evening blessings."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 38,
-            sizeMetaphor = "Sacred Ash Gourd",
-            indianSymbol = "Petha",
-            lengthCm = "49.8 cm",
-            weightGrams = "3,080 g",
-            babyHighlight = "Baby is full term! Tiny grasping reflexes are strong and ready to hold your finger.",
             motherWellnessTip = "Stay calm, take unhurried walks, enjoy warm saffron-milk if comfortable, and rest eyes often.",
             garbhaSanskarPractice = "Read Ganesha's Wisdom story — celebrating parents as baby's whole loving universe.",
             partnerAction = "Prepare a calm welcome playlist of the exact nature sounds baby loved in the womb."
         ),
-        WeekGrowthInfo(
+        WeekTips(
             week = 40,
-            sizeMetaphor = "Ripe Watermelon",
-            indianSymbol = "Tarbooz",
-            lengthCm = "51.2 cm",
-            weightGrams = "3,460 g",
-            babyHighlight = "Your little lotus is ready to blossom into your arms! Every calm breath brings you closer.",
             motherWellnessTip = "Trust your body's ancient wisdom; breathe slowly through each wave with your partner beside you.",
             garbhaSanskarPractice = "Rest in quiet stillness with gentle rhythmic heartbeat vibrations and gratitude for this sacred journey.",
             partnerAction = "Be the anchor of calm — guide her breathing and whisper loving affirmations."
@@ -253,7 +164,19 @@ object GarbhaContentCatalog {
 
     fun growthForWeek(week: Int): WeekGrowthInfo {
         val clamped = week.coerceIn(4, 40)
-        return milestonesByWeek.minByOrNull { kotlin.math.abs(it.week - clamped) } ?: milestonesByWeek.first()
+        val growth = babyGrowthByWeek[clamped - FIRST_GROWTH_WEEK]
+        // The tips are for two weeks at a time
+        val tips = tipsByWeek.last { it.week <= clamped }
+        return WeekGrowthInfo(
+            week = clamped,
+            sizeMetaphor = growth.sizeMetaphor,
+            lengthCm = growth.length,
+            weightGrams = growth.weight,
+            babyHighlight = growth.developing,
+            motherWellnessTip = tips.motherWellnessTip,
+            garbhaSanskarPractice = tips.garbhaSanskarPractice,
+            partnerAction = tips.partnerAction
+        )
     }
 
     val triviaQuestions: List<PregnancyTriviaQuestion> = listOf(
